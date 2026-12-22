@@ -13,5 +13,18 @@
     };
   };
 
-  outputs = _: { };
+  outputs = { nix-darwin, home-manager, ... }: {
+    darwinConfigurations.mac-mini = nix-darwin.lib.darwinSystem {
+      specialArgs = { username = "bcmyers"; };
+      modules = [
+        ./mac-mini/system.nix
+        home-manager.darwinModules.home-manager
+        ({ username, ... }: {
+          home-manager.useGlobalPkgs = true;
+          home-manager.useUserPackages = true;
+          home-manager.users.${username} = import ./mac-mini/home.nix;
+        })
+      ];
+    };
+  };
 }
