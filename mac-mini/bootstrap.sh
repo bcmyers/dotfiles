@@ -5,6 +5,7 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 Usage: mac-mini/bootstrap.sh [--build | --apply LOCAL_HOSTNAME]
+  --ensure-approved LOCAL_HOSTNAME REVISION  Skip switching an already active output.
   --apply-approved LOCAL_HOSTNAME REVISION  Use prior approval and nonprompting sudo.
   --build   Evaluate and build the pinned system without activating (default).
   --apply   Build, confirm the named Mac mini, then activate interactively.
@@ -21,7 +22,7 @@ approved=
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
     ""|--build) [[ $# -le 1 ]] || die "Unexpected arguments" ;;
-    --apply-approved)
+    --apply-approved|--ensure-approved)
         [[ $# -eq 3 && -n "$2" && $3 =~ ^[0-9a-f]{40}$ ]] || die "Supply hostname and reviewed revision"
         mode=apply
         expected=$2
@@ -57,8 +58,8 @@ xcode-select -p >/dev/null 2>&1 || die "Install the Xcode command-line tools fir
 if ! command -v nix >/dev/null 2>&1; then
     profile=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
     [[ -r "$profile" ]] || die "Install Nix using the supported installer (RECOVERY.md)"
-    # shellcheck disable=SC1090
     set +u
+    # shellcheck disable=SC1090
     . "$profile"
     set -u
 fi
@@ -71,7 +72,9 @@ cd "$repo"
 git ls-files --error-unmatch flake.lock >/dev/null || die "Track flake.lock first"
 
 # Git-backed flakes exclude untracked files. Require reviewed tracked contents.
-git diff --quiet -- && git diff --cached --quiet || die "Commit reviewed tracked changes before running this script"
+if ! git diff --quiet -- || ! git diff --cached --quiet; then
+    die "Commit reviewed tracked changes before running this script"
+fi
 revision=$(git rev-parse HEAD)
 [[ -z "$approved" || "$revision" == "$approved" ]] || die "Approved revision mismatch"
 nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
@@ -108,7 +111,18 @@ else
     [[ "$confirmation" == "$host" ]] || die "Activation cancelled"
 fi
 [[ "$(git rev-parse HEAD)" == "$revision" ]] || die "The Git revision changed; rebuild before activation"
-git diff --quiet -- && git diff --cached --quiet || die "Tracked files changed; rebuild before activation"
+if ! git diff --quiet -- || ! git diff --cached --quiet; then
+    die "Tracked files changed; rebuild before activation"
+fi
+
+# Compare the exact build with both the running system and the selected profile.
+# --apply-approved still forces a switch after a partial activation or drift.
+if [[ $1 == --ensure-approved &&
+      $(/usr/bin/readlink -f /run/current-system) == "$out" &&
+      $(/usr/bin/readlink -f /nix/var/nix/profiles/system) == "$out" ]]; then
+    echo "Built system already selected and active. Skipping privileged switch."
+    exit 0
+fi
 
 # Use nix-darwin's switch mechanism so the system profile and generations remain
 # consistent. The clean, unchanged flake and lockfile select the tested inputs.

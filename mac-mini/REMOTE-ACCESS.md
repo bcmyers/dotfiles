@@ -75,6 +75,31 @@ persist in the enrolled daemon's state.
    of a collision, review the Machines page before changing a name. A
    separate backup failure is expected until backups are configured.
 
+## Repeat runs without a password
+
+The standard boot path needs no interactive shell. Power restoration, the
+Tailscale daemon and the firewall guard operate before desktop login.
+ChatGPT launches only after the user signs in. No local password, permanent
+sudo exception or deploy key is provisioned.
+
+From the clean checkout on an already provisioned machine, set `rev` to
+the reviewed commit and `label` to the approved hostname. To check the
+selected generation and repeat an already authorized setup without prompts:
+
+```sh
+bash mac-mini/bootstrap.sh --ensure-approved "$label" "$rev" </dev/null &&
+  bash mac-mini/enable-remote.sh --approved "$label" </dev/null
+```
+
+If the built output is already active and selected, no system switch runs.
+An unchanged remote setup needs no sudo. For a strictly read-only remote
+check run `bash mac-mini/remote-status.sh "$label"`. This reports the most
+recent guard result. Use the privileged check above for a live PF inspection.
+The first install, a different system generation or a settings repair can
+still require local admin authentication. Missing authorization fails closed.
+After a partial activation use the explicit `--apply-approved` flow instead
+of assuming that a matching profile proves every activation step finished.
+
 ## Prove both recovery paths
 
 - From an authorized device on cellular or an outside network, first

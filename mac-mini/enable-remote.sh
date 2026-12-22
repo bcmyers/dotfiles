@@ -11,6 +11,13 @@ fi
 [[ $EUID != 0 ]] || { echo 'Start as the local admin user.' >&2; exit 1; }
 access=/run/current-system/sw/bin/mac-mini-access
 [[ -x $access ]] || { echo 'Activate the remote module first.' >&2; exit 1; }
+# An unchanged repeat needs no administrative authority, even in a fresh shell.
+if /bin/bash "$(dirname "$0")/remote-status.sh" "$2"; then
+    exit 0
+else
+    rc=$?
+    if [[ $rc == 3 ]]; then exit 3; fi
+fi
 "$access" policy
 if [[ -t 0 ]]; then /usr/bin/sudo -v; else /usr/bin/sudo -n -v; fi
 /usr/bin/sudo -n "$access" name "$2"
