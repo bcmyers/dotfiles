@@ -16,12 +16,16 @@ and mini must all regain power and network access.
 
 [Prepare and activate the pinned configuration](RECOVERY.md) locally.
 Inspect existing sharing services and PF rules first. This generation
-blocks direct inbound TCP and UDP to 5900 and 3283 on non-loopback
+blocks direct inbound TCP 22 and TCP/UDP 5900 and 3283 on non-loopback
 interfaces, including the LAN. A system launchd job checks a dedicated
 child of the macOS PF anchor at load and every minute, holds one PF enable
 reference and blocks the Screen Sharing server in the application firewall.
 It does not replace the main ruleset. Activation can interrupt any existing
 desktop connections. Keep Remote Management and Remote Login off.
+Activation narrows the standard Screen Sharing service access group from
+all administrators to the explicit primary account. Unexpected membership
+stops setup for review. This never changes who is a Mac administrator.
+The Tailscale daemon handles authenticated SSH separately from macOS SSH.
 
 ## After enrollment on a replacement
 
@@ -54,18 +58,18 @@ console can change who can log in later. A reactivation does not re-enable
 access after manual revocation. The SSH and background Serve preferences
 persist in the enrolled daemon's state.
 
-4. In [Tailscale Machines](https://login.tailscale.com/admin/machines),
-   match the private address and Mac before changing anything. Under
-   the device menu select **Disable key expiry** for this device only.
-   Confirm it shows no expiration. This is a separate administrative
-   choice for each replacement. Remove or revoke a retired machine once
-   its replacement has been verified. Never commit an API key.
+4. Leave expiry unchanged. Check the mini's expiry in
+   [Tailscale Machines](https://login.tailscale.com/admin/machines) and
+   arrange reauthentication before it expires, with local access available.
+   Remove or revoke retired hardware after verifying the replacement.
+   Never commit an API key.
 5. Only after the guard succeeds, use System Settings → General → Sharing
-   → Screen Sharing → Info. Set **Allow access for** to **Only these users**
-   and keep only the intended local account. Leave both permission requests
-   and legacy VNC password access off. Turn on Screen Sharing and confirm
-   macOS consent. Keep Remote Management off. Do not open router ports or
-   enable Funnel. Verify settings again after OS updates.
+   and turn on **Screen Sharing**. Leave **Remote Login** and **Remote
+   Management** off. The service access list is preconfigured. Verify
+   that only the primary account is present, with permission requests
+   and legacy VNC password access off. This one-time Apple consent is
+   for each new installation, not each restart. Do not open router ports
+   or enable Funnel. Verify settings again after OS updates.
 6. Run `sudo /run/current-system/sw/bin/mac-mini-access check` and
    `mac-mini-verify`. Confirm the Mac and MagicDNS names agree. In case
    of a collision, review the Machines page before changing a name. A

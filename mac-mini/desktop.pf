@@ -4,3 +4,5 @@ block drop in quick on ! lo0 proto tcp from any to any port 5900 label "mini-rfb
 block drop in quick on ! lo0 proto udp from any to any port 5900 label "mini-rfb-udp"
 block drop in quick on ! lo0 proto tcp from any to any port 3283 label "mini-ard-tcp"
 block drop in quick on ! lo0 proto udp from any to any port 3283 label "mini-ard-udp"
+# Tailscale SSH intercepts authenticated peer traffic inside tailscaled.
+block drop in quick on ! lo0 proto tcp from any to any port 22 label "mini-ssh-tcp"

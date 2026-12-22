@@ -73,7 +73,7 @@ stops without activating. Inspect partial installs before retrying. The
 installer pins cover initial downloads only. Homebrew packages can change.
 The build checks the Tailscale binaries and the system LaunchDaemon's
 label, RunAtLoad and KeepAlive settings. Inspect existing VPN clients
-before proceeding. Activation enables the macOS application firewall, installs a system service and a scoped
+before proceeding. Activation enables the macOS application firewall and installs the [remote access protections](REMOTE-ACCESS.md#before-switching), a system service and a scoped
 ts.net resolver. It can interrupt an existing connection on subsequent
 switches. Stay at the Mac, separately approve activation and confirm
 the actual local hostname and sudo prompt in Terminal.

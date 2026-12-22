@@ -47,6 +47,7 @@ case $1 in
         ;;
     desktop)
         guard
+        "$membersCmd" check "$account" "$json"
         [[ ! -e /Library/Preferences/com.apple.VNCSettings.txt ]] || die "Review legacy VNC authentication"
         if ! desktop; then
             if /usr/sbin/lsof -nP -iTCP:5900 -sTCP:LISTEN -F c | grep '^c' | grep -Ev '^c(launchd|screensharingd)$' >/dev/null; then
@@ -79,13 +80,25 @@ case $1 in
             [[ $(scutil --get ComputerName) == "$label" && $(scutil --get HostName) == "$label" ]] &&
               ts status --json --peers=false | "$json" -e --arg label "$label" '(.Self.DNSName|split(".")[0])==$label' >/dev/null
         }
-        rfb() { nc -d -w 3 127.0.0.1 5900 | head -c 12 | grep -q '^RFB '; }
+        rfb() {
+            /usr/bin/perl -MIO::Socket::INET -e '
+              alarm 5;
+              my $s=IO::Socket::INET->new(PeerAddr=>"127.0.0.1",PeerPort=>5900,Timeout=>3) or exit 1;
+              my $b=<$s>;
+              exit($b =~ /^RFB [0-9]{3}\.[0-9]{3}\n$/ ? 0 : 1)'
+        }
+        no_direct_ssh() {
+            local sockets
+            sockets=$(netstat -an -p tcp) || return 1
+            ! grep -E '[.]22[[:space:]].*LISTEN' <<< "$sockets" >/dev/null
+        }
         test_one "Hostnames match MagicDNS" name_ready
         test_one "Tailscale SSH and personal-device policy for root and local account" ssh_ready
         test_one "Direct desktop ports protected" guard
         test_one "Private desktop relay" desktop
         test_one "Local Screen Sharing handshake" rfb
-        test_one "Account has Screen Sharing permission" dseditgroup -o checkmember -m "$account" com.apple.access_screensharing
+        test_one "Screen Sharing restricted to local account" "$membersCmd" check "$account" "$json"
+        test_one "No direct SSH listener" no_direct_ssh
         test_one "No legacy VNC password file" test ! -e /Library/Preferences/com.apple.VNCSettings.txt
         ts status --json --peers=false | "$json" -r 'if .Self.KeyExpiry and (.Self.KeyExpiry | startswith("0001-") | not) then "Review Tailscale expiry " + .Self.KeyExpiry else "No key expiry reported" end'
         echo "Offsite connections and cold boot require a separate test."

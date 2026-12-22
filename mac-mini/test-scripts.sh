@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 bash -n first-boot.sh
 bash -n check-volume.sh
 bash -n desktop-guard.sh
+bash -n sharing-members.sh
 for script in bootstrap.sh verify.sh backup.sh access.sh enable-remote.sh; do
     bash -n "$script"
     bash "$script" --help >/dev/null

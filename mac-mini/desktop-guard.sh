@@ -14,8 +14,8 @@ enabled() { pf -s info | grep 'Status: Enabled' >/dev/null; }
 protected() {
     local rules
     rules=$(pf -a "$anchor" -sr) || return 1
-    [[ $(printf '%s\n' "$rules" | grep -c '^block drop in quick on ! lo0 ') == 4 ]] || return 1
-    for label in mini-rfb-tcp mini-rfb-udp mini-ard-tcp mini-ard-udp; do
+    [[ $(printf '%s\n' "$rules" | grep -c '^block drop in quick on ! lo0 ') == 5 ]] || return 1
+    for label in mini-rfb-tcp mini-rfb-udp mini-ard-tcp mini-ard-udp mini-ssh-tcp; do
         [[ $rules == *"label \"$label\""* ]] || return 1
     done
 }
