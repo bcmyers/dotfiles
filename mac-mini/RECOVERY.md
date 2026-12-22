@@ -35,27 +35,48 @@ builds if Nix is available. It leaves existing checkouts in place. Inspect
 any mismatch before switching revisions. A Git stub in /usr/bin alone is
 insufficient. A macOS update requiring restart is a separate decision.
 
-Before installing, review FileVault locally and save recovery information
-privately. The pinned installer uses FileVault state to choose volume
-encryption. The script stops before creating a new Nix volume if FileVault
-is off. Confirm the recovery and unlock plan before changing it. Keep
-ChatGPT open. Colette can stage the next command in a local Terminal after
-approval. Enter admin credentials only at trusted local prompts.
+For a clean detached checkout from the earlier trial, fetch the new
+reviewed revision first. Keep a changed checkout intact for review.
 
 ```sh
 rev=REVIEWED_40_CHARACTER_COMMIT
 cd "$HOME/dotfiles" &&
-  bash mac-mini/first-boot.sh "$rev" --install
+  test -z "$(git status --porcelain)" &&
+  git fetch origin mac-mini-nix-baseline &&
+  git switch --detach "$rev"
 ```
 
-Use the same reviewed HEAD as preparation. Review Nix's daemon, APFS
-volume, build users and shell changes, then Homebrew's /opt/homebrew
-installation prompts. The script invokes the extracted Nix installer with
+**Unattended startup option** — keep automatic login off. Use the
+following command only when leaving FileVault off is explicitly approved.
+Protect physical access. Without FileVault, the startup volume lacks
+the additional user-password protection and the pinned installer creates
+the Nix Store without separate APFS password protection. Never put secrets
+in the store. The flag below acknowledges this only for a new Nix volume.
+It never disables encryption, changes login settings or accepts unknown
+FileVault state. Omit it on a FileVault-enabled Mac. If enabling FileVault
+later, separately verify protection for the existing Nix volume and plan
+how to unlock the Mac before any system daemon can start.
+
+Keep ChatGPT open and enter administrator credentials only at trusted
+local prompts. Run this in an interactive Terminal on the mini, using
+the same reviewed revision as above.
+
+```sh
+cd "$HOME/dotfiles" &&
+  bash mac-mini/first-boot.sh "$rev" --install --allow-filevault-off
+```
+
+Review the Nix daemon, APFS volume, build users and shell changes,
+then Homebrew’s /opt/homebrew installation prompts. The script invokes the extracted Nix installer with
 `--daemon`, runs `bash mac-mini/bootstrap.sh --build` before Homebrew and
 stops without activating. Inspect partial installs before retrying. The
 installer pins cover initial downloads only. Homebrew packages can change.
-After a successful build, separately approve activation and confirm the
-actual local hostname and sudo prompt in Terminal.
+The build checks the Tailscale binaries and the system LaunchDaemon's
+label, RunAtLoad and KeepAlive settings. Inspect existing VPN clients
+before proceeding. Activation installs a system service and a scoped
+ts.net resolver. It can interrupt an existing connection on subsequent
+switches. Stay at the Mac, separately approve activation and confirm
+the actual local hostname and sudo prompt in Terminal.
 
 ```sh
 cd "$HOME/dotfiles" &&
@@ -82,8 +103,9 @@ Nix. Native build and activation remain unverified.
   review/change the flake's username first. Choose and record the host name
   privately; confirm it with `scutil --get LocalHostName`, and check `uname -m`
   is `arm64`.
-- [ ] Set up FileVault and store its recovery key separately. Enable screen
-  lock and firewall. Do not enable automatic login or disable encryption.
+- [ ] Verify automatic login is off under Users & Groups. Review screen
+  lock, firewall and the FileVault decision above. Keep any recovery key
+  offline and private. Review firewall changes before enabling access.
 - [ ] Complete the first-boot commands above. Verify `xcode-select -p`,
   `nix --version` and `/opt/homebrew/bin/brew --version`. Never mix Nix
   installers or run the legacy Stow installation on the mini.
@@ -92,15 +114,44 @@ Nix. Native build and activation remain unverified.
 
 ## 2. Remote access and authorized applications
 
-- [ ] Install the officially supported Tailscale macOS standalone client
-  ([instructions](https://tailscale.com/docs/install/mac)), log into the
-  existing tailnet, authorize its system extension, enable its documented CLI
-  integration and review device approval, key-expiration and access policy.
-  Never expose SSH or VNC directly to the public internet.
-- [ ] In Sharing settings enable Remote Login and Screen Sharing only for the
-  intended account if needed. Verify authorized SSH keys and host fingerprints;
-  restrict the permitted users/network. Confirm connection from a second device.
-  Keep an independent way to reach the network for pre-login recovery.
+### Tailscale before desktop login
+
+Use only the [command-line variant](https://tailscale.com/docs/concepts/macos-variants).
+The pinned nix-darwin module installs `com.tailscale.tailscaled` in the
+system launchd domain. It waits for the Nix store, starts at boot and
+restarts on exit. Do not add a GUI client, Homebrew service or second
+daemon. Check the job after activation. Only the state line is needed.
+
+```sh
+launchctl print system/com.tailscale.tailscaled | grep 'state ='
+```
+
+For first enrollment, review tailnet access policy and device approval.
+Use the existing tailnet. Run the following only when ready to connect.
+Approve the sign-in link privately. Keep the generated state on the
+machine. Never put an auth key, sign-in link or daemon state in Git, Nix
+or chat. Review the device key expiry before leaving it unattended.
+
+```sh
+sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket up --accept-dns=false --accept-routes=false
+/bin/zsh -lic 'mac-mini-verify --tailscale'
+```
+
+This declines tailnet DNS and advertised subnet routes. The module still
+installs a resolver for ts.net only. No exit node, forwarding, Funnel,
+SSH server or screen sharing is configured. Confirm the existing network
+and ChatGPT connection still work. To disconnect locally while at the
+console, use `sudo /run/current-system/sw/bin/tailscale down`. Never do
+this over your only access path.
+
+**Network reachability alone cannot restore the desktop session.** Select
+and separately authorize a remote login method, restrict access to the
+intended devices and account, and verify host fingerprints before use.
+Never expose SSH or VNC directly to the internet. ChatGPT and the backup
+user agent require a desktop session.
+
+### Applications
+
 - [ ] Open installed Firefox and ChatGPT, confirm versions and sign in privately.
   Connect this Mac to the authorized Codex/Colette environment. Approve only
   required macOS privacy prompts in System Settings; never script around them.
@@ -205,17 +256,18 @@ chmod 600 repository password paths
 - [ ] Run `mac-mini-verify`; investigate each FAIL. Verify firewall, FileVault,
   power restoration and no system sleep. Test `pmset -g custom`; display
   sleep is allowed. Inspect local backup status and check repository health.
-- [ ] From another approved device on the tailnet, make an SSH and screen
-  sharing connection. Test the authorized Codex device and browser workflow
-  while the laptop is offline. Confirm secrets are not stored in Git or Nix.
-- [ ] Lock the Mac and test again. Log out separately and record which apps
-  and user agents stop; do not assume login-session dependent apps work
-  before login. Reboot and verify secure access and service startup.
-- [ ] Test recovery with encryption enabled from a fully restarted Mac.
-  Based on the actual macOS release and network design, verify the
-  supported remote unlock path before depending on it. If it requires an
-  independent VPN/network route or physical assistance, document that
-  explicitly; do not weaken FileVault or use unattended automatic login.
+- [ ] From a second authorized device on an outside network, run
+  `tailscale ping MINI_TAILSCALE_IP` with the actual private address.
+  Test any separately approved remote login or screen sharing method.
+  Confirm the desktop workflow and check that secrets stayed out of Git.
+- [ ] With explicit approval and someone present, test lock, logout and
+  finally a controlled restart. Leave the mini at the login window.
+  Repeat the offsite ping before anyone signs in, then test the authorized
+  access method. Record network reachability and actual desktop recovery
+  separately. Sign in and verify ChatGPT, backup agent and power settings.
+  A successful local check alone does not pass this test.
+- [ ] If FileVault is enabled later, test remote unlock separately.
+  Tailscale on this Mac cannot provide a route to its own unlock screen.
 - [ ] With access to the machine and backup complete, test a controlled
   short UPS outage and recovery (follow the UPS's instructions and don't
   disconnect a running machine's storage abruptly). Verify the router and

@@ -6,10 +6,9 @@ existing Stow-based setup.
 
 ## Repeatable provisioning
 
-Start with the first-boot script in [RECOVERY.md](RECOVERY.md):
-macOS setup, local admin account, command-line tools, Nix and Homebrew.
-Review/merge the stacked pull requests, or check out their reviewed final
-branch. From a clean, committed checkout on the new mini:
+Use the first-boot script in [RECOVERY.md](RECOVERY.md) to prepare the
+reviewed revision and install prerequisites. Run the following commands
+from that clean checkout on the mini after reviewing the activation plan.
 
 ```sh
 ./mac-mini/bootstrap.sh --build
@@ -33,6 +32,11 @@ preference or restore application data.
 
 - Pinned Nixpkgs, Home Manager and nix-darwin; developer tools, power settings
   and the `mac-mini-verify` / `mac-mini-backup` commands.
+- Command-line `tailscaled` as a system LaunchDaemon. Enrollment is
+  separate. No desktop login is required once macOS boots. FileVault
+  unlock, if enabled, must happen first. Neither login nor encryption
+  settings are changed. See [RECOVERY.md](RECOVERY.md) for the pre-login
+  test and the separate decision about remote access services.
 - Firefox via nix-darwin's Homebrew manifest. Homebrew
   itself is a one-time prerequisite. ChatGPT stays under its own updater to protect the live session. App versions are not pinned by Nix,
   and vendor apps can update independently. Activation will not intentionally

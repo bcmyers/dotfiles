@@ -27,6 +27,14 @@ in
     backup
   ];
 
+  # System LaunchDaemon, independent of the desktop session. The pinned
+  # module adds only a ts.net resolver. Enroll interactively after activation.
+  services.tailscale = {
+    enable = true;
+    overrideLocalDns = false;
+  };
+  launchd.daemons.tailscaled.serviceConfig.KeepAlive = true;
+
   # Homebrew must be installed once, interactively, before activation. Casks
   # are a reproducible manifest, not immutable versions; vendor apps can update.
   homebrew = {

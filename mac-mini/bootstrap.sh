@@ -35,6 +35,15 @@ if [[ "$mode" == apply ]]; then
     [[ "$host" == "$expected" ]] || die "Hostname does not match $expected"
     [[ -x /opt/homebrew/bin/brew ]] || die "Install Apple-silicon Homebrew first (RECOVERY.md)"
     [[ -t 0 ]] || die "Activation needs an interactive terminal"
+    for client in /Applications/Tailscale.app "$HOME/Applications/Tailscale.app" \
+        /opt/homebrew/bin/tailscaled /usr/local/bin/tailscaled; do
+        [[ ! -e "$client" ]] || die "Review existing Tailscale installation at $client before activation"
+    done
+    service=Library/LaunchDaemons/com.tailscale.tailscaled.plist
+    if [[ -e /$service || -S /var/run/tailscaled.socket ]] || pgrep -x tailscaled >/dev/null; then
+        cmp -s "/$service" "/run/current-system/$service" ||
+            die "Existing Tailscale service is not managed by the current nix-darwin generation"
+    fi
 fi
 xcode-select -p >/dev/null 2>&1 || die "Install the Xcode command-line tools first"
 
@@ -42,7 +51,9 @@ if ! command -v nix >/dev/null 2>&1; then
     profile=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
     [[ -r "$profile" ]] || die "Install Nix using the supported installer (RECOVERY.md)"
     # shellcheck disable=SC1090
+    set +u
     . "$profile"
+    set -u
 fi
 command -v nix >/dev/null 2>&1 || die "Nix is not on PATH; open a fresh terminal"
 
@@ -63,6 +74,12 @@ printf 'Building %s at %s on %s (no activation yet).\n' "$repo" "$revision" "$ho
 "${nix_cmd[@]}" flake check --no-build --no-update-lock-file
 out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#darwinConfigurations.mac-mini.system)
 [[ "$out" == /nix/store/* && -x "$out/sw/bin/darwin-rebuild" ]] || die "Unexpected build result"
+plist="$out/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
+[[ -x "$out/sw/bin/tailscale" && -x "$out/sw/bin/tailscaled" &&
+   $(plutil -extract Label raw -o - "$plist") == com.tailscale.tailscaled &&
+   $(plutil -extract RunAtLoad raw -o - "$plist") == true &&
+   $(plutil -extract KeepAlive raw -o - "$plist") == true ]] ||
+    die "Missing or invalid system Tailscale LaunchDaemon in build"
 printf 'Built %s\n' "$out"
 [[ "$mode" == apply ]] || exit 0
 

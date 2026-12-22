@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 bash -n first-boot.sh
+bash -n check-volume.sh
 for script in bootstrap.sh verify.sh backup.sh; do
     bash -n "$script"
     bash "$script" --help >/dev/null
@@ -54,6 +55,22 @@ case "$2" in
     *) exit 1 ;;
 esac
 EOF
+cat > "$tmp/bin/fdesetup" <<'EOF'
+#!/bin/bash
+[[ $1 == status && $# == 1 ]] || exit 1
+echo "$MOCK_FV"
+exit "${MOCK_FV_RC:-0}"
+EOF
+cat > "$tmp/bin/launchctl" <<'EOF'
+#!/bin/bash
+[[ "$*" == "print system/com.tailscale.tailscaled" ]] || exit 1
+echo "state = ${MOCK_JOB:-running}"
+EOF
+cat > "$tmp/bin/tailscale" <<'EOF'
+#!/bin/bash
+[[ "$*" == "--socket=/var/run/tailscaled.socket status --json --peers=false" ]] || exit 1
+printf '{"BackendState":"%s","Self":{"Online":%s}}\n' "${MOCK_STATE:-Running}" "${MOCK_ONLINE:-true}"
+EOF
 cat > "$tmp/bin/restic" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$@" >> "$MOCK_LOG"
@@ -69,12 +86,26 @@ expect_failure() {
 }
 
 expect_failure bash first-boot.sh invalid --install
+expect_failure bash first-boot.sh 0000000000000000000000000000000000000000 --prepare --allow-filevault-off
+MOCK_FV='FileVault is On.' bash check-volume.sh
+expect_failure env MOCK_FV='FileVault is Off.' bash check-volume.sh
+MOCK_FV='FileVault is Off.' bash check-volume.sh --allow-filevault-off >/dev/null
+expect_failure env MOCK_FV='Unknown' bash check-volume.sh --allow-filevault-off
+expect_failure env MOCK_FV='FileVault is Off.' MOCK_FV_RC=1 bash check-volume.sh --allow-filevault-off
 expect_failure bash bootstrap.sh --apply
 expect_failure bash bootstrap.sh --build # laptop guard
 expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply invalid-host
 expect_failure env MOCK_UID=0 MOCK_MODEL="Mac mini" bash bootstrap.sh --build
 expect_failure env MOCK_OS=Linux bash bootstrap.sh --build
 expect_failure bash verify.sh
+if command -v jq >/dev/null; then
+    MOCK_MODEL="Mac mini" bash verify.sh --tailscale >/dev/null
+    expect_failure env MOCK_MODEL="Mac mini" MOCK_JOB=waiting bash verify.sh --tailscale
+    expect_failure env MOCK_MODEL="Mac mini" MOCK_STATE=NeedsLogin bash verify.sh --tailscale
+    expect_failure env MOCK_MODEL="Mac mini" MOCK_ONLINE=false bash verify.sh --tailscale
+else
+    echo "Skipping Tailscale JSON tests until jq is available"
+fi
 expect_failure env MOCK_OS=Linux bash backup.sh backup
 expect_failure bash backup.sh backup
 bash backup.sh scheduled # no opt-in marker, no connection

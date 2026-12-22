@@ -2,8 +2,10 @@
 # Run from a reviewed copy, even before Git is available.
 set -euo pipefail
 die() { printf '%s\n' "$*" >&2; exit 1; }
-[[ $# == 2 && $1 =~ ^[0-9a-f]{40}$ && ( $2 == --prepare || $2 == --install ) ]] ||
-    die "Usage: bash first-boot.sh REVIEWED_COMMIT --prepare|--install"
+[[ $# -ge 2 && $1 =~ ^[0-9a-f]{40}$ && (
+    ( $# == 2 && ( $2 == --prepare || $2 == --install ) ) ||
+    ( $# == 3 && $2 == --install && $3 == --allow-filevault-off )
+) ]] || die "Usage: bash first-boot.sh REVIEWED_COMMIT --prepare | --install [--allow-filevault-off]"
 script=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 rev=$1
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 && $(id -un) == bcmyers ]] || die "Wrong platform or account"
@@ -58,7 +60,7 @@ fi
 [[ -t 0 ]] || die "Interactive Terminal required"
 if ! command -v nix >/dev/null && [[ ! -r $profile ]]; then
     [[ ! -e /nix && ! -L /nix && ! -e /etc/nix ]] || die "Inspect existing Nix installation"
-    fdesetup status | grep -q '^FileVault is On\.' || die "Review FileVault before creating the Nix volume"
+    bash mac-mini/check-volume.sh "${3:-}"
     work=$(mktemp -d)
     tar -xJf "$cache/$nix_dist.tar.xz" -C "$work"
     /bin/sh "$work/$nix_dist/install" --daemon
