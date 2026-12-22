@@ -1,0 +1,107 @@
+#!/bin/bash
+# Offline checks of platform/argument guards and the opt-in backup wrapper.
+# No sudo, networking, Nix activation or real backups are used.
+set -euo pipefail
+cd "$(dirname "$0")"
+for script in bootstrap.sh verify.sh backup.sh; do
+    bash -n "$script"
+    bash "$script" --help >/dev/null
+done
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin" "$tmp/home"
+export HOME="$tmp/home"
+export MOCK_LOG="$tmp/restic.log"
+export PATH="$tmp/bin:$PATH"
+
+cat > "$tmp/bin/uname" <<'EOF'
+#!/bin/bash
+case "$1" in
+    -s) echo "${MOCK_OS:-Darwin}" ;;
+    -m) echo arm64 ;;
+    *) exit 1 ;;
+esac
+EOF
+cat > "$tmp/bin/id" <<'EOF'
+#!/bin/bash
+case "$1" in
+    -u) echo "${MOCK_UID:-501}" ;;
+    -un) echo testuser ;;
+    *) exit 1 ;;
+esac
+EOF
+cat > "$tmp/bin/system_profiler" <<'EOF'
+#!/bin/bash
+echo '{"SPHardwareDataType":[{"machine_name":"MacBook Pro"}]}'
+EOF
+cat > "$tmp/bin/plutil" <<'EOF'
+#!/bin/bash
+cat >/dev/null
+echo "${MOCK_MODEL:-MacBook Pro}"
+EOF
+cat > "$tmp/bin/scutil" <<'EOF'
+#!/bin/bash
+echo test-mini
+EOF
+cat > "$tmp/bin/stat" <<'EOF'
+#!/bin/bash
+case "$2" in
+    '%u') echo 501 ;;
+    '%Lp') if [[ -d "$3" ]]; then echo 700; else echo "${MOCK_MODE:-600}"; fi ;;
+    '%m') date +%s ;;
+    *) exit 1 ;;
+esac
+EOF
+cat > "$tmp/bin/restic" <<'EOF'
+#!/bin/bash
+printf '%s\n' "$@" >> "$MOCK_LOG"
+exit "${MOCK_RESTIC_RC:-0}"
+EOF
+chmod +x "$tmp/bin/"*
+
+expect_failure() {
+    if "$@" >/dev/null 2>&1; then
+        printf 'Unexpected success: %s\n' "$*" >&2
+        exit 1
+    fi
+}
+
+expect_failure bash bootstrap.sh --apply
+expect_failure bash bootstrap.sh --build # laptop guard
+expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply invalid-host
+expect_failure env MOCK_UID=0 MOCK_MODEL="Mac mini" bash bootstrap.sh --build
+expect_failure env MOCK_OS=Linux bash bootstrap.sh --build
+expect_failure bash verify.sh
+expect_failure env MOCK_OS=Linux bash backup.sh backup
+expect_failure bash backup.sh backup
+bash backup.sh scheduled # no opt-in marker, no connection
+[[ ! -e "$MOCK_LOG" ]]
+
+config="$HOME/.config/mac-mini/backup"
+mkdir -p "$config"
+chmod 700 "$config"
+printf 'unused@example.invalid:/test\n' > "$config/repository"
+printf 'dummy-password\n' > "$config/password"
+printf '/nonexistent-test-path-should-fail\n' > "$config/paths"
+chmod 600 "$config/"*
+expect_failure bash backup.sh backup
+[[ ! -e "$MOCK_LOG" ]]
+printf '%s\n' "$HOME" > "$config/paths"
+expect_failure env MOCK_MODE=644 bash backup.sh backup
+[[ ! -e "$MOCK_LOG" ]]
+bash backup.sh dry-run
+grep -qx -- '--dry-run' "$MOCK_LOG"
+grep -qx -- '--files-from-verbatim' "$MOCK_LOG"
+grep -qxF -- "$config" "$MOCK_LOG"
+# Never put the password or repository locator on command line.
+if grep -Eq 'dummy-password|example.invalid' "$MOCK_LOG"; then exit 1; fi
+touch "$config/enabled"
+# Invoke as the executable so the scheduler's recursive invocation is tested.
+./backup.sh scheduled
+bash backup.sh status >/dev/null
+grep -qx 'exit_code=0' "$config/last-run"
+expect_failure env MOCK_RESTIC_RC=3 ./backup.sh scheduled
+expect_failure bash backup.sh status
+grep -qx 'exit_code=3' "$config/last-run"
+printf 'Offline provisioning script tests passed.\n'

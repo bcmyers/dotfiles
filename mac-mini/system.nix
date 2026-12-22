@@ -1,4 +1,8 @@
 { pkgs, username, ... }:
+let
+  verify = pkgs.writeShellScriptBin "mac-mini-verify" (builtins.readFile ./verify.sh);
+  backup = pkgs.writeShellScriptBin "mac-mini-backup" (builtins.readFile ./backup.sh);
+in
 {
   nixpkgs.hostPlatform = "aarch64-darwin";
   system.primaryUser = username;
@@ -18,7 +22,36 @@
     git
     curl
     jq
+    restic
+    verify
+    backup
   ];
+
+  # Homebrew must be installed once, interactively, before activation. Casks
+  # are a reproducible manifest, not immutable versions; vendor apps can update.
+  homebrew = {
+    enable = true;
+    casks = [ "firefox" "chatgpt" ];
+    onActivation = {
+      autoUpdate = false;
+      upgrade = false;
+      cleanup = "none";
+    };
+  };
+
+  # Scheduled while the dedicated account is logged in. The wrapper is inert
+  # until the user chooses backup data/destination and creates its opt-in marker.
+  launchd.user.agents.mac-mini-backup = {
+    environment = {
+      HOME = "/Users/${username}";
+      PATH = "${pkgs.restic}/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+    };
+    serviceConfig = {
+      Label = "org.nixos.mac-mini-backup";
+      ProgramArguments = [ "${backup}/bin/mac-mini-backup" "scheduled" ];
+      StartCalendarInterval = { Hour = 2; Minute = 0; };
+    };
+  };
 
   # Do not configure login, firewall, FileVault, SSH, or privacy permissions
   # here. Review and provision access separately at the physical Mac.

@@ -1,0 +1,78 @@
+#!/bin/bash
+# Build first; activation requires explicit consent on the physical mini.
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: mac-mini/bootstrap.sh [--build | --apply LOCAL_HOSTNAME]
+  --build   Evaluate and build the pinned system without activating (default).
+  --apply   Build, confirm the named Mac mini, then activate interactively.
+Prerequisites: macOS setup, command-line tools, Nix; Homebrew for activation.
+See mac-mini/RECOVERY.md for the interactive prerequisites.
+EOF
+}
+
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+mode=build
+expected=
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    ""|--build) [[ $# -le 1 ]] || die "Unexpected arguments" ;;
+    --apply)
+        [[ $# -eq 2 && -n "$2" ]] || die "Supply the Mac mini's LocalHostName"
+        mode=apply
+        expected=$2 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+[[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]] || die "Expected an Apple-silicon Mac"
+[[ "$(id -u)" != 0 ]] || die "Run as the local admin user, not sudo/root"
+model=$(system_profiler SPHardwareDataType -json | plutil -extract SPHardwareDataType.0.machine_name raw -o - -)
+[[ "$model" == "Mac mini" ]] || die "This configuration is for a Mac mini, not $model"
+host=$(scutil --get LocalHostName)
+if [[ "$mode" == apply ]]; then
+    [[ "$host" == "$expected" ]] || die "Hostname does not match $expected"
+    [[ -x /opt/homebrew/bin/brew ]] || die "Install Apple-silicon Homebrew first (RECOVERY.md)"
+    [[ -t 0 ]] || die "Activation needs an interactive terminal"
+fi
+xcode-select -p >/dev/null 2>&1 || die "Install the Xcode command-line tools first"
+
+if ! command -v nix >/dev/null 2>&1; then
+    profile=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+    [[ -r "$profile" ]] || die "Install Nix using the supported installer (RECOVERY.md)"
+    # shellcheck disable=SC1090
+    . "$profile"
+fi
+command -v nix >/dev/null 2>&1 || die "Nix is not on PATH; open a fresh terminal"
+
+cd "$(dirname "$0")/.."
+repo=$(git rev-parse --show-toplevel)
+cd "$repo"
+[[ -f flake.lock ]] || die "Missing committed flake.lock"
+git ls-files --error-unmatch flake.lock >/dev/null || die "Track flake.lock first"
+
+# Git-backed flakes exclude untracked files. Require reviewed tracked contents.
+git diff --quiet -- && git diff --cached --quiet || die "Commit reviewed tracked changes before running this script"
+revision=$(git rev-parse HEAD)
+nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
+configured_user=$("${nix_cmd[@]}" eval --raw --no-update-lock-file .#darwinConfigurations.mac-mini.config.system.primaryUser)
+[[ "$(id -un)" == "$configured_user" ]] || die "This flake expects local user $configured_user"
+
+printf 'Building %s at %s on %s (no activation yet).\n' "$repo" "$revision" "$host"
+"${nix_cmd[@]}" flake check --no-build --no-update-lock-file
+out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#darwinConfigurations.mac-mini.system)
+[[ "$out" == /nix/store/* && -x "$out/sw/bin/darwin-rebuild" ]] || die "Unexpected build result"
+printf 'Built %s\n' "$out"
+[[ "$mode" == apply ]] || exit 0
+
+printf 'Activate the reviewed Mac mini configuration on %s? Type its hostname: ' "$host"
+read -r confirmation
+[[ "$confirmation" == "$host" ]] || die "Activation cancelled"
+[[ "$(git rev-parse HEAD)" == "$revision" ]] || die "The Git revision changed; rebuild before activation"
+git diff --quiet -- && git diff --cached --quiet || die "Tracked files changed; rebuild before activation"
+
+# Use nix-darwin's switch mechanism so the system profile and generations remain
+# consistent. The clean, unchanged flake and lockfile select the tested inputs.
+sudo "$out/sw/bin/darwin-rebuild" switch --flake "$repo#mac-mini" --no-update-lock-file
+printf 'Activation completed. Run mac-mini-verify after a fresh login and finish RECOVERY.md.\n'
