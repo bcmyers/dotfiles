@@ -68,7 +68,10 @@ connection. Do not log out or restart during remote provisioning. Treat
 security changes, remote access, cloud credentials and backups as separate
 decisions. The first native trial passed offline tests and stopped at
 missing developer tools. Installer downloads passed SHA-256 verification.
-Native build and activation remain unverified.
+After Apple’s tools were installed, preparation at `9a66682` succeeded
+both from a fresh download and from the existing checkout with Apple Git
+2.54.0. The second `bash mac-mini/bootstrap.sh --build` stopped at missing
+Nix. Native build and activation remain unverified.
 
 ### Physical and account checklist
 
