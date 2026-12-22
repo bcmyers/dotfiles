@@ -4,6 +4,7 @@ let
   backup = pkgs.writeShellScriptBin "mac-mini-backup" (builtins.readFile ./backup.sh);
 in
 {
+  imports = [ ./remote.nix ];
   nixpkgs.hostPlatform = "aarch64-darwin";
   system.primaryUser = username;
   users.users.${username}.home = "/Users/${username}";
@@ -64,6 +65,6 @@ in
     };
   };
 
-  # Do not configure login, FileVault, SSH, or privacy permissions
+  # Do not configure automatic login, FileVault or privacy permissions
   # here. Review and provision access separately at the physical Mac.
 }

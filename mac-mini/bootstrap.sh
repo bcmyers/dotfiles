@@ -88,6 +88,14 @@ plist="$out/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
    $(plutil -extract RunAtLoad raw -o - "$plist") == true &&
    $(plutil -extract KeepAlive raw -o - "$plist") == true ]] ||
     die "Missing or invalid system Tailscale LaunchDaemon in build"
+guard="$out/Library/LaunchDaemons/org.nixos.mac-mini-desktop-guard.plist"
+[[ -x "$out/sw/bin/mac-mini-access" &&
+   $(plutil -extract Label raw -o - "$guard") == org.nixos.mac-mini-desktop-guard &&
+   $(plutil -extract RunAtLoad raw -o - "$guard") == true &&
+   $(plutil -extract StartInterval raw -o - "$guard") == 60 ]] ||
+    die "Missing or invalid desktop protection job"
+"$out/sw/bin/mac-mini-access" --help >/dev/null
+/sbin/pfctl -q -a com.apple/000.mac-mini-desktop -nf mac-mini/desktop.pf
 printf 'Built %s\n' "$out"
 [[ "$mode" == apply ]] || exit 0
 

@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 bash -n first-boot.sh
 bash -n check-volume.sh
-for script in bootstrap.sh verify.sh backup.sh; do
+bash -n desktop-guard.sh
+for script in bootstrap.sh verify.sh backup.sh access.sh; do
     bash -n "$script"
     bash "$script" --help >/dev/null
 done
@@ -95,6 +96,28 @@ expect_failure() {
     fi
 }
 
+expect_failure bash access.sh name "bad.name"
+expect_failure bash access.sh ssh extra
+expect_failure bash access.sh guard # mocked laptop
+if command -v jq >/dev/null; then
+    cat > "$tmp/status.json" <<'EOF'
+{"Self":{"UserID":1,"TailscaleIPs":["192.0.2.1"]},"Peer":{"client":{"UserID":1,"TailscaleIPs":["192.0.2.2"]},"other":{"UserID":2,"TailscaleIPs":["192.0.2.3"]}}}
+EOF
+    cat > "$tmp/netmap.json" <<'EOF'
+{"SSHPolicy":{"rules":[{"action":{"accept":true},"sshUsers":{"*":"=","root":"root"},"principals":[{"nodeIP":"192.0.2.2"}]}]}}
+EOF
+    check_policy() {
+        jq "$1" "$tmp/netmap.json" |
+          jq -e --arg user testuser --slurpfile status "$tmp/status.json" -f ssh-policy.jq >/dev/null
+    }
+    check_policy '.'
+    expect_failure check_policy '.SSHPolicy.rules=[]'
+    expect_failure check_policy '.SSHPolicy.rules[0].principals += [{"nodeIP":"192.0.2.3"}]'
+    expect_failure check_policy '.SSHPolicy.rules[0].principals=[{"any":true}]'
+    expect_failure check_policy '.SSHPolicy.rules[0].sshUsers.root=""'
+    expect_failure check_policy '.SSHPolicy.rules[0].sshUsers.testuser=""'
+    expect_failure check_policy '.SSHPolicy.rules[0].action.accept=false'
+fi
 expect_failure bash first-boot.sh invalid --install
 expect_failure bash first-boot.sh 0000000000000000000000000000000000000000 --prepare --allow-filevault-off
 MOCK_FV='FileVault is On.' bash check-volume.sh
