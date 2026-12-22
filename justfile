@@ -8,16 +8,13 @@ install: remove-ds-store
     system="$(uname -s)"
     if [[ $system == "Darwin" ]]; then
         machine="$(uname -m)"
-        stow -v --target ~ --no-folding scripts-macos
-        stow -v --target ~ --no-folding spotifyd-macos
-        if [[ $machine == "x86_64" ]]; then
-            stow -v --target ~ --no-folding gpg-macos
-        elif [[ $machine == "arm64" ]]; then
-            stow -v --target ~ --no-folding gpg-macos-aarch64
-        else
+        if [[ $machine != "arm64" ]]; then
             echo "Unsupported platform: $(uname -s)-$(uname -m)"
             exit 1
         fi
+        stow -v --target ~ --no-folding scripts-macos
+        stow -v --target ~ --no-folding spotifyd-macos
+        stow -v --target ~ --no-folding gpg-macos-aarch64
     elif [[ $system == "Linux" ]]; then
         stow -v --target ~ --no-folding gpg-linux
         stow -v --target ~ --no-folding scripts-linux
