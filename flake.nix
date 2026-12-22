@@ -1,12 +1,16 @@
 {
-  description = "Home Manager flake";
+  description = "Personal dotfiles";
 
   inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/5cad52ae6d6826c2a749ba4285e2fbfa8dd8fc01";
     home-manager = {
-      url = "github:nix-community/home-manager/77f1c7636a92973be913ec21be5203edba017100";
+      url = "github:nix-community/home-manager/9119e111003c5f7bacaf5c51e554f93d8c32f1f1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixpkgs.url = "github:nixos/nixpkgs/22.05";
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/3b80bdb26e9ddd3fdf7490a9f5c6df329ab326b0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = _: { };
