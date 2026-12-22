@@ -26,7 +26,12 @@ pass "Mac mini hardware"
 
 [[ -L /run/current-system && -x /run/current-system/sw/bin/darwin-rebuild ]] \
     && pass "nix-darwin system active" || fail "nix-darwin system not found"
-for tool in nix git jq restic; do
+if command -v git >/dev/null && { [[ $(command -v git) != /usr/bin/git ]] || xcode-select -p >/dev/null 2>&1; } && git --version >/dev/null 2>&1; then
+    pass "Git available"
+else
+    fail "Git unavailable or Apple developer tools missing"
+fi
+for tool in nix jq restic; do
     command -v "$tool" >/dev/null 2>&1 && pass "$tool on PATH" || fail "$tool missing from PATH"
 done
 

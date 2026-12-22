@@ -3,6 +3,7 @@
 # No sudo, networking, Nix activation or real backups are used.
 set -euo pipefail
 cd "$(dirname "$0")"
+bash -n first-boot.sh
 for script in bootstrap.sh verify.sh backup.sh; do
     bash -n "$script"
     bash "$script" --help >/dev/null
@@ -67,6 +68,7 @@ expect_failure() {
     fi
 }
 
+expect_failure bash first-boot.sh invalid --install
 expect_failure bash bootstrap.sh --apply
 expect_failure bash bootstrap.sh --build # laptop guard
 expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply invalid-host

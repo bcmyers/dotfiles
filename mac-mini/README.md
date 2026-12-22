@@ -6,7 +6,7 @@ existing Stow-based setup.
 
 ## Repeatable provisioning
 
-Complete the short interactive prerequisites in [RECOVERY.md](RECOVERY.md):
+Start with the first-boot script in [RECOVERY.md](RECOVERY.md):
 macOS setup, local admin account, command-line tools, Nix and Homebrew.
 Review/merge the stacked pull requests, or check out their reviewed final
 branch. From a clean, committed checkout on the new mini:
@@ -33,8 +33,8 @@ preference or restore application data.
 
 - Pinned Nixpkgs, Home Manager and nix-darwin; developer tools, power settings
   and the `mac-mini-verify` / `mac-mini-backup` commands.
-- Firefox and ChatGPT GUI apps via nix-darwin's Homebrew manifest. Homebrew
-  itself is a one-time prerequisite; app versions are not pinned by Nix,
+- Firefox via nix-darwin's Homebrew manifest. Homebrew
+  itself is a one-time prerequisite. ChatGPT stays under its own updater to protect the live session. App versions are not pinned by Nix,
   and vendor apps can update independently. Activation will not intentionally
   upgrade or remove existing Homebrew packages.
 - Nightly encrypted restic backups using a launchd **user** agent, inert until

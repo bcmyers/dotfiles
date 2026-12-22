@@ -31,7 +31,8 @@ in
   # are a reproducible manifest, not immutable versions; vendor apps can update.
   homebrew = {
     enable = true;
-    casks = [ "firefox" "chatgpt" ];
+    # ChatGPT is the signed-in provisioning channel already present at first boot.
+    casks = [ "firefox" ];
     onActivation = {
       autoUpdate = false;
       upgrade = false;

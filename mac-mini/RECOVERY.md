@@ -11,7 +11,66 @@ reviewed repository revision, and non-secret service inventory somewhere
 accessible when the mini is offline. Keep recovery codes, keys and credentials
 in a separate protected password manager / encrypted offline copy.
 
-## 1. Interactive prerequisites
+## 1. First boot with Colette
+
+After Setup Assistant, install ChatGPT, sign in and connect Colette on the
+mini. Colette runs preparation. No GitHub login is needed. Review the full
+commit ID from the PR, including the installer pins and flake lock, before
+substituting it below. Use an absolute path for the downloaded script.
+
+```sh
+rev=REVIEWED_40_CHARACTER_COMMIT
+stage=$(mktemp -d)
+curl -fsSL "https://raw.githubusercontent.com/bcmyers/dotfiles/$rev/mac-mini/first-boot.sh" -o "$stage/first-boot.sh" &&
+  bash "$stage/first-boot.sh" "$rev" --prepare
+```
+
+Preparation checks the account and hardware, caches checksum-verified
+upstream Nix 2.36.1 and Homebrew installers when missing, and requests
+Apple Command Line Tools with `xcode-select --install`. Approve Apple's
+Install and license prompts locally if acceptable, then repeat preparation.
+It clones the public repository into an absent `~/dotfiles`, checks out the
+reviewed revision detached, compares the script, runs offline tests and
+builds if Nix is available. It leaves existing checkouts in place. Inspect
+any mismatch before switching revisions. A Git stub in /usr/bin alone is
+insufficient. A macOS update requiring restart is a separate decision.
+
+Before installing, review FileVault locally and save recovery information
+privately. The pinned installer uses FileVault state to choose volume
+encryption. The script stops before creating a new Nix volume if FileVault
+is off. Confirm the recovery and unlock plan before changing it. Keep
+ChatGPT open. Colette can stage the next command in a local Terminal after
+approval. Enter admin credentials only at trusted local prompts.
+
+```sh
+rev=REVIEWED_40_CHARACTER_COMMIT
+cd "$HOME/dotfiles" &&
+  bash mac-mini/first-boot.sh "$rev" --install
+```
+
+Use the same reviewed HEAD as preparation. Review Nix's daemon, APFS
+volume, build users and shell changes, then Homebrew's /opt/homebrew
+installation prompts. The script invokes the extracted Nix installer with
+`--daemon`, runs `bash mac-mini/bootstrap.sh --build` before Homebrew and
+stops without activating. Inspect partial installs before retrying. The
+installer pins cover initial downloads only. Homebrew packages can change.
+After a successful build, separately approve activation and confirm the
+actual local hostname and sudo prompt in Terminal.
+
+```sh
+cd "$HOME/dotfiles" &&
+  bash mac-mini/bootstrap.sh --apply "$(scutil --get LocalHostName)"
+/bin/zsh -lic 'mac-mini-verify'
+```
+
+Keep ChatGPT installed independently so Homebrew never replaces the live
+connection. Do not log out or restart during remote provisioning. Treat
+security changes, remote access, cloud credentials and backups as separate
+decisions. The first native trial passed offline tests and stopped at
+missing developer tools. Installer downloads passed SHA-256 verification.
+Native build and activation remain unverified.
+
+### Physical and account checklist
 
 - [ ] Connect Ethernet, monitor, keyboard, mouse and a UPS; protect modem/router
   too. Verify the battery's runtime and any supported graceful shutdown feature.
@@ -22,17 +81,9 @@ in a separate protected password manager / encrypted offline copy.
   is `arm64`.
 - [ ] Set up FileVault and store its recovery key separately. Enable screen
   lock and firewall. Do not enable automatic login or disable encryption.
-- [ ] Install Xcode command-line tools (`xcode-select --install`, follow the
-  Apple prompts; verify `xcode-select -p`), then one supported Nix installer
-  using the current [nix-darwin prerequisites](https://github.com/nix-darwin/nix-darwin#prerequisites).
-  Do not mix installers or reinstall a working daemon. Start a fresh terminal
-  and confirm `nix --version`. Install Apple-silicon Homebrew once from
-  [its official instructions](https://brew.sh/); verify `/opt/homebrew/bin/brew --version`.
-  These privileged installer and setup consent steps are deliberately manual.
-- [ ] Restore access to GitHub without writing private keys into the repo.
-  Fetch the reviewed final branch/revision of the public dotfiles repo,
-  verify its lockfile and run the build then explicit apply in
-  [README.md](README.md). Do not run the old Stow install on this host.
+- [ ] Complete the first-boot commands above. Verify `xcode-select -p`,
+  `nix --version` and `/opt/homebrew/bin/brew --version`. Never mix Nix
+  installers or run the legacy Stow installation on the mini.
 - [ ] Run `mac-mini-verify` from a new login. Expected outstanding failures
   until the private access and backup steps below are complete.
 
