@@ -36,8 +36,9 @@ preference or restore application data.
 - Command-line `tailscaled` as a system LaunchDaemon. Enrollment is
   separate. No desktop login is required once macOS boots. FileVault
   unlock, if enabled, must happen first. Neither login nor encryption
-  settings are changed. See [RECOVERY.md](RECOVERY.md) for the pre-login
-  test and the separate decision about remote access services.
+  settings are changed. See [REMOTE-ACCESS.md](REMOTE-ACCESS.md) for the
+  explicit SSH and desktop setup, direct-port restrictions, GUI app
+  launch and pre-login acceptance tests.
 - Firefox via nix-darwin's Homebrew manifest. Homebrew
   itself is a one-time prerequisite. ChatGPT stays under its own updater to protect the live session. App versions are not pinned by Nix,
   and vendor apps can update independently. Activation will not intentionally

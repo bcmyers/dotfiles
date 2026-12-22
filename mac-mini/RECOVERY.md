@@ -181,18 +181,11 @@ sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket up
 /bin/zsh -lic 'mac-mini-verify --tailscale'
 ```
 
-This declines tailnet DNS and advertised subnet routes. The module still
-installs a resolver for ts.net only. No exit node, forwarding, Funnel,
-SSH server or screen sharing is configured. Confirm the existing network
-and ChatGPT connection still work. To disconnect locally while at the
-console, use `sudo /run/current-system/sw/bin/tailscale down`. Never do
-this over your only access path.
-
-**Network reachability alone cannot restore the desktop session.** Select
-and separately authorize a remote login method, restrict access to the
-intended devices and account, and verify host fingerprints before use.
-Never expose SSH or VNC directly to the internet. ChatGPT and the backup
-user agent require a desktop session.
+Enrollment declines tailnet DNS and advertised routes. A scoped ts.net
+resolver remains. For naming, device expiry, personal Tailscale SSH
+(including root), private Screen Sharing, verification and rollback,
+follow [the remote access runbook](REMOTE-ACCESS.md). Do not disconnect
+the only working remote path.
 
 ### Applications
 

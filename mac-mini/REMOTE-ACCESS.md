@@ -1,0 +1,121 @@
+# Private Mac mini recovery
+
+The goal is a Mac that can reach the login window without someone at home.
+Automatic login stays off. FileVault must be considered separately. A locked
+startup volume prevents the local Tailscale daemon from coming online.
+Physical access to a FileVault-off Mac needs protection.
+
+## Before switching
+
+Keep another copy of this guide, the chosen hostname, private Tailscale
+address, account recovery method and verified SSH host fingerprints off
+the mini. Keep private values out of the public checkout and Nix store.
+Use Ethernet if possible. Until a cold boot proves Wi-Fi reconnects without
+desktop login, assume it may require local assistance. The router, modem
+and mini must all regain power and network access.
+
+[Prepare and activate the pinned configuration](RECOVERY.md) locally.
+Inspect existing sharing services and PF rules first. This generation
+blocks direct inbound TCP and UDP to 5900 and 3283 on non-loopback
+interfaces, including the LAN. A system launchd job checks a dedicated
+child of the macOS PF anchor at load and every minute, holds one PF enable
+reference and blocks the Screen Sharing server in the application firewall.
+It does not replace the main ruleset. Activation can interrupt any existing
+desktop connections. Keep Remote Management and Remote Login off.
+
+## After enrollment on a replacement
+
+1. Follow [the enrollment instructions](RECOVERY.md#tailscale-before-desktop-login).
+   Enroll as your personal user, with no tag, in the same tailnet. Do not
+   transfer device state. Check that the intended name is available before
+   reusing it. Choose a lowercase DNS label when prompted.
+2. Review the current tailnet's effective SSH rules and who owns each
+   authorized device. This setup trusts the existing personal-device
+   policy, **including direct root and other local users without an
+   additional sign-in check**. Losing an authorized phone can mean losing
+   administrative control of this Mac. Protect that account and promptly
+   revoke lost devices. No ACL, tag, SSH key or local root password is set
+   by these commands.
+3. From the checkout as the local admin user, run the following after
+   authorizing those settings. The name is a runtime input to keep it
+   out of the public repository. Future switches use the new hostname.
+
+```sh
+printf 'Chosen DNS label > '
+read -r label
+bash mac-mini/enable-remote.sh --approved "$label"
+```
+
+The check inspects the daemon's current effective rules locally. It
+requires personal source devices and the expected account and root mappings.
+On a mismatch inspect the tailnet before proceeding. This is a preflight,
+not an ongoing replacement for access control. Changes in the admin
+console can change who can log in later. A reactivation does not re-enable
+access after manual revocation. The SSH and background Serve preferences
+persist in the enrolled daemon's state.
+
+4. In [Tailscale Machines](https://login.tailscale.com/admin/machines),
+   match the private address and Mac before changing anything. Under
+   the device menu select **Disable key expiry** for this device only.
+   Confirm it shows no expiration. This is a separate administrative
+   choice for each replacement. Remove or revoke a retired machine once
+   its replacement has been verified. Never commit an API key.
+5. Only after the guard succeeds, use System Settings → General → Sharing
+   → Screen Sharing → Info. Set **Allow access for** to **Only these users**
+   and keep only the intended local account. Leave both permission requests
+   and legacy VNC password access off. Turn on Screen Sharing and confirm
+   macOS consent. Keep Remote Management off. Do not open router ports or
+   enable Funnel. Verify settings again after OS updates.
+6. Run `sudo /run/current-system/sw/bin/mac-mini-access check` and
+   `mac-mini-verify`. Confirm the Mac and MagicDNS names agree. In case
+   of a collision, review the Machines page before changing a name. A
+   separate backup failure is expected until backups are configured.
+
+## Prove both recovery paths
+
+- From an authorized device on cellular or an outside network, first
+  check the mini appears online in Tailscale. Use its private address if
+  the short name fails. From a Tailscale CLI client use `tailscale ssh`
+  to verify host identity through Tailscale. For a separate SSH app,
+  verify its first host fingerprint independently. The macOS Remote
+  Login host keys are different from the Tailscale server keys.
+- Connect as the normal local user and run `id -un`, then separately
+  as root and run `id -u` (expect 0). Exit both. Native macOS privacy
+  protections still apply. An SSH shell cannot restore the desktop session.
+- Use a Mac's Screen Sharing app or an iPhone client with Mac account
+  authentication. Connect to the private name or address on TCP 5900
+  using standard screen sharing. Sign in as the local Mac user. The
+  Tailscale Serve TCP proxy dials 127.0.0.1:5900 on the Mac. A local
+  handshake alone cannot prove remote control or keyboard input works.
+- From a separate LAN device with Tailscale disconnected, verify direct
+  TCP 22 and 5900 on the mini's LAN addresses are closed or filtered.
+  Check both address families. A test from the mini to itself uses
+  loopback and cannot validate the LAN block. Disable sharing and
+  investigate immediately if the direct connection works.
+- With someone present and separate approval, test lock, logout and then
+  a restart. Stay at the login window. Repeat the private SSH, desktop and
+  negative LAN tests **before local login**. Verify that ChatGPT opens
+  after remote desktop login and the phone can resume the thread. A
+  launch agent requests the installed app in the GUI session only.
+- Test real power restoration separately with working backups and a safe
+  outage procedure. No service on the mini can recover a failed boot,
+  disconnected router, lost power or an expired Tailscale identity by itself.
+
+## Disable access from the local console
+
+Turn off Screen Sharing in System Settings first. Remove only this relay
+after checking it still points to the expected backend. Disable SSH with
+the following commands. Never disable the only working remote path while away.
+
+```sh
+ts=/run/current-system/sw/bin/tailscale
+sudo "$ts" --socket=/var/run/tailscaled.socket serve status
+sudo "$ts" --socket=/var/run/tailscaled.socket serve --tcp=5900 off
+sudo "$ts" --socket=/var/run/tailscaled.socket set --ssh=false
+```
+
+A Nix rollback does not clear daemon preferences, macOS sharing consent,
+machine identity, firewall state or key-expiry changes. If retiring the
+guard, first turn sharing off, switch to a generation without the job
+and verify the job is unloaded. A subsequent controlled restart clears
+the transient PF rules and reference. Keep the application firewall on.
