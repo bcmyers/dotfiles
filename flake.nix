@@ -9,4 +9,5 @@
     nixpkgs.url = "github:nixos/nixpkgs/22.05";
   };
 
-  # No active Home Manager hosts. The former Intel profile's reusable\n  # settings are retained in home/legacy-macbook.nix for migration.\n  outputs = _: { };\n}\n
+  outputs = _: { };
+}
