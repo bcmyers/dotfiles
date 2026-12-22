@@ -12,6 +12,16 @@ done
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+
+# A private caller umask must not prevent nixbld users reading the store.
+mkdir -p "$tmp/archive/store/example/bin" "$tmp/stage"
+echo test > "$tmp/archive/store/example/bin/nix"
+chmod 755 "$tmp/archive/store/example" "$tmp/archive/store/example/bin" "$tmp/archive/store/example/bin/nix"
+tar -cJf "$tmp/nix.tar.xz" -C "$tmp/archive" store
+(umask 077; bash extract-nix.sh "$tmp/nix.tar.xz" "$tmp/stage")
+for path in example example/bin example/bin/nix; do
+    [[ -n $(find "$tmp/stage/store/$path" -prune -perm 0755 -print) ]]
+done
 mkdir "$tmp/bin" "$tmp/home"
 export HOME="$tmp/home"
 export MOCK_LOG="$tmp/restic.log"

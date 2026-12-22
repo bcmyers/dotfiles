@@ -87,12 +87,22 @@ cd "$HOME/dotfiles" &&
 Keep ChatGPT installed independently so Homebrew never replaces the live
 connection. Do not log out or restart during remote provisioning. Treat
 security changes, remote access, cloud credentials and backups as separate
-decisions. The first native trial passed offline tests and stopped at
-missing developer tools. Installer downloads passed SHA-256 verification.
-After Apple’s tools were installed, preparation at `9a66682` succeeded
-both from a fresh download and from the existing checkout with Apple Git
-2.54.0. The second `bash mac-mini/bootstrap.sh --build` stopped at missing
-Nix. Native build and activation remain unverified.
+decisions. The native trial at `b12544a` passed both preparation
+paths. An inherited umask of 077 left the unpacked Nix distribution
+readable only by its owner. The first profile build failed because the
+build user could not read the Nix package. The extraction helper now sets
+022 inside the private staging directory, independent of the caller's mask.
+
+If the installer stops after creating the volume, leave it in place.
+Check the last installer error, `ls -ld /nix/store/*-nix-2.36.1`, the
+default profile and the daemon before proceeding. On the trial machine,
+only the 54 root-owned package directories from the checksum-verified
+distribution needed their archive read and execute permissions restored.
+The pinned installer's default profile, configuration and daemon steps
+then completed. Never change permissions across the entire store.
+Once the daemon works, rerun preparation to build, then use the install
+entry point to finish missing prerequisites. Check the draft PR for
+subsequent test results.
 
 ### Physical and account checklist
 

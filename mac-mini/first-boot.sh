@@ -62,7 +62,7 @@ if ! command -v nix >/dev/null && [[ ! -r $profile ]]; then
     [[ ! -e /nix && ! -L /nix && ! -e /etc/nix ]] || die "Inspect existing Nix installation"
     bash mac-mini/check-volume.sh "${3:-}"
     work=$(mktemp -d)
-    tar -xJf "$cache/$nix_dist.tar.xz" -C "$work"
+    bash mac-mini/extract-nix.sh "$cache/$nix_dist.tar.xz" "$work"
     /bin/sh "$work/$nix_dist/install" --daemon
     rm -rf "$work"
 fi
