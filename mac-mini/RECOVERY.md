@@ -104,6 +104,40 @@ Once the daemon works, rerun preparation to build, then use the install
 entry point to finish missing prerequisites. Check the draft PR for
 subsequent test results.
 
+### Provisioning after explicit approval
+
+To skip routine installer questions on a fresh machine, first review the
+pinned Nix daemon installation (APFS store, users, shell profiles and
+system daemon) and Homebrew prefix. Authorize the install separately from
+activation. Use the reviewed revision from preparation. In a local admin
+session, authenticate once when needed. Omit the FileVault flag unless
+the unattended startup decision above is approved.
+
+```sh
+sudo -v &&
+  bash mac-mini/first-boot.sh "$rev" --install-approved --allow-filevault-off
+```
+
+This uses the Nix installer's --yes and --no-channel-add options and
+Homebrew's NONINTERACTIVE mode. Keep standard sudo timeouts. If authorization
+expires during downloads, authenticate again and repeat after checking for
+partial installs. Never supply a password in a script. With both prerequisites
+installed the repeat path needs no sudo. A fresh install still needs testing
+with the automated options on disposable hardware.
+
+After reviewing the built system, verify the intended hostname independently
+and set `host` to that local name. Only after explicit approval to switch,
+use the following in the same local session.
+
+```sh
+sudo -v &&
+  bash mac-mini/bootstrap.sh --apply-approved "$host" "$rev"
+```
+
+This checks the host and revision, repeats the build and uses sudo -n.
+Enrollment, privacy prompts, remote login and restart require separate
+decisions. Run the login-shell checks above after activation.
+
 ### Physical and account checklist
 
 - [ ] Connect Ethernet, monitor, keyboard, mouse and a UPS; protect modem/router

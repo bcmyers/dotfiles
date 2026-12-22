@@ -2,10 +2,15 @@
 # Run from a reviewed copy, even before Git is available.
 set -euo pipefail
 die() { printf '%s\n' "$*" >&2; exit 1; }
+batch=no
+if [[ ${2:-} == --install-approved ]]; then
+    batch=yes
+    set -- "$1" --install "${@:3}"
+fi
 [[ $# -ge 2 && $1 =~ ^[0-9a-f]{40}$ && (
     ( $# == 2 && ( $2 == --prepare || $2 == --install ) ) ||
     ( $# == 3 && $2 == --install && $3 == --allow-filevault-off )
-) ]] || die "Usage: bash first-boot.sh REVIEWED_COMMIT --prepare | --install [--allow-filevault-off]"
+) ]] || die "Usage: bash first-boot.sh REVIEWED_COMMIT --prepare | --install | --install-approved [--allow-filevault-off]"
 script=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 rev=$1
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 && $(id -un) == bcmyers ]] || die "Wrong platform or account"
@@ -57,19 +62,44 @@ if [[ $2 == --prepare ]]; then
     fi
     exit 0
 fi
-[[ -t 0 ]] || die "Interactive Terminal required"
+require_admin() {
+    [[ $batch == no ]] || /usr/bin/sudo -n -v || die "Authenticate locally with sudo -v and retry"
+}
+[[ $batch == yes || -t 0 ]] || die "Interactive Terminal required"
 if ! command -v nix >/dev/null && [[ ! -r $profile ]]; then
     [[ ! -e /nix && ! -L /nix && ! -e /etc/nix ]] || die "Inspect existing Nix installation"
     bash mac-mini/check-volume.sh "${3:-}"
+    if [[ $batch == yes ]]; then
+        # Upstream --yes can accept cleanup prompts. Only use on a fresh host.
+        volumes=$(diskutil apfs list) || die "Cannot inspect APFS"
+        [[ $volumes != *"Nix Store"* ]] || die "Review existing Nix volume"
+        for file in /Library/LaunchDaemons/org.nixos.* /etc/*.backup-before-nix; do
+            [[ ! -e $file && ! -L $file ]] || die "Inspect previous Nix installation"
+        done
+        for file in /etc/fstab /etc/synthetic.conf; do
+            [[ ! -e $file ]] || [[ -r $file && $(cat "$file") != *nix* ]] || die "Review $file"
+        done
+        require_admin
+    fi
     work=$(mktemp -d)
     bash mac-mini/extract-nix.sh "$cache/$nix_dist.tar.xz" "$work"
-    /bin/sh "$work/$nix_dist/install" --daemon
+    if [[ $batch == yes ]]; then
+        NIX_BECOME='/usr/bin/sudo -n' /bin/sh "$work/$nix_dist/install" --daemon --yes --no-channel-add
+    else
+        /bin/sh "$work/$nix_dist/install" --daemon
+    fi
     rm -rf "$work"
 fi
 bash mac-mini/bootstrap.sh --build
 if [[ ! -x /opt/homebrew/bin/brew ]]; then
     [[ ! -e /opt/homebrew ]] || die "Inspect existing Homebrew directory"
-    /bin/bash "$cache/$brew_rev.sh"
+    if [[ $batch == yes ]]; then
+        require_admin
+        unset SUDO_ASKPASS INTERACTIVE
+        NONINTERACTIVE=1 /bin/bash "$cache/$brew_rev.sh"
+    else
+        /bin/bash "$cache/$brew_rev.sh"
+    fi
 fi
 /opt/homebrew/bin/brew --version
 echo "Build complete. Review before separate --apply."

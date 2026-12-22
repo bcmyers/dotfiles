@@ -5,6 +5,7 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 Usage: mac-mini/bootstrap.sh [--build | --apply LOCAL_HOSTNAME]
+  --apply-approved LOCAL_HOSTNAME REVISION  Use prior approval and nonprompting sudo.
   --build   Evaluate and build the pinned system without activating (default).
   --apply   Build, confirm the named Mac mini, then activate interactively.
 Prerequisites: macOS setup, command-line tools, Nix; Homebrew for activation.
@@ -16,9 +17,15 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 mode=build
 expected=
+approved=
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
     ""|--build) [[ $# -le 1 ]] || die "Unexpected arguments" ;;
+    --apply-approved)
+        [[ $# -eq 3 && -n "$2" && $3 =~ ^[0-9a-f]{40}$ ]] || die "Supply hostname and reviewed revision"
+        mode=apply
+        expected=$2
+        approved=$3 ;;
     --apply)
         [[ $# -eq 2 && -n "$2" ]] || die "Supply the Mac mini's LocalHostName"
         mode=apply
@@ -34,7 +41,7 @@ host=$(scutil --get LocalHostName)
 if [[ "$mode" == apply ]]; then
     [[ "$host" == "$expected" ]] || die "Hostname does not match $expected"
     [[ -x /opt/homebrew/bin/brew ]] || die "Install Apple-silicon Homebrew first (RECOVERY.md)"
-    [[ -t 0 ]] || die "Activation needs an interactive terminal"
+    [[ -n "$approved" || -t 0 ]] || die "Activation needs an interactive terminal"
     for client in /Applications/Tailscale.app "$HOME/Applications/Tailscale.app" \
         /opt/homebrew/bin/tailscaled /usr/local/bin/tailscaled; do
         [[ ! -e "$client" ]] || die "Review existing Tailscale installation at $client before activation"
@@ -66,6 +73,7 @@ git ls-files --error-unmatch flake.lock >/dev/null || die "Track flake.lock firs
 # Git-backed flakes exclude untracked files. Require reviewed tracked contents.
 git diff --quiet -- && git diff --cached --quiet || die "Commit reviewed tracked changes before running this script"
 revision=$(git rev-parse HEAD)
+[[ -z "$approved" || "$revision" == "$approved" ]] || die "Approved revision mismatch"
 nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
 configured_user=$("${nix_cmd[@]}" eval --raw --no-update-lock-file .#darwinConfigurations.mac-mini.config.system.primaryUser)
 [[ "$(id -un)" == "$configured_user" ]] || die "This flake expects local user $configured_user"
@@ -83,13 +91,18 @@ plist="$out/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
 printf 'Built %s\n' "$out"
 [[ "$mode" == apply ]] || exit 0
 
-printf 'Activate the reviewed Mac mini configuration on %s? Type its hostname: ' "$host"
-read -r confirmation
-[[ "$confirmation" == "$host" ]] || die "Activation cancelled"
+sudo_cmd=(/usr/bin/sudo)
+if [[ -n "$approved" ]]; then
+    sudo_cmd+=(-n)
+else
+    printf 'Activate the reviewed Mac mini configuration on %s? Type its hostname: ' "$host"
+    read -r confirmation
+    [[ "$confirmation" == "$host" ]] || die "Activation cancelled"
+fi
 [[ "$(git rev-parse HEAD)" == "$revision" ]] || die "The Git revision changed; rebuild before activation"
 git diff --quiet -- && git diff --cached --quiet || die "Tracked files changed; rebuild before activation"
 
 # Use nix-darwin's switch mechanism so the system profile and generations remain
 # consistent. The clean, unchanged flake and lockfile select the tested inputs.
-sudo "$out/sw/bin/darwin-rebuild" switch --flake "$repo#mac-mini" --no-update-lock-file
+"${sudo_cmd[@]}" "$out/sw/bin/darwin-rebuild" switch --flake "$repo#mac-mini" --no-update-lock-file
 printf 'Activation completed. Run mac-mini-verify after a fresh login and finish RECOVERY.md.\n'

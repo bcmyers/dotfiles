@@ -102,6 +102,10 @@ expect_failure env MOCK_FV='FileVault is Off.' bash check-volume.sh
 MOCK_FV='FileVault is Off.' bash check-volume.sh --allow-filevault-off >/dev/null
 expect_failure env MOCK_FV='Unknown' bash check-volume.sh --allow-filevault-off
 expect_failure env MOCK_FV='FileVault is Off.' MOCK_FV_RC=1 bash check-volume.sh --allow-filevault-off
+expect_failure bash first-boot.sh invalid --install-approved
+expect_failure bash bootstrap.sh --apply-approved test-mini
+expect_failure bash bootstrap.sh --apply-approved test-mini invalid
+expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply-approved invalid-host 0000000000000000000000000000000000000000
 expect_failure bash bootstrap.sh --apply
 expect_failure bash bootstrap.sh --build # laptop guard
 expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply invalid-host
