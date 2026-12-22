@@ -14,6 +14,7 @@ in
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Apply only to the dedicated server, never the laptop.
+  networking.applicationFirewall.enable = true;
   power.restartAfterPowerFailure = true;
   power.sleep.computer = "never";
   power.sleep.display = 10;
@@ -38,6 +39,7 @@ in
   # Homebrew must be installed once, interactively, before activation. Casks
   # are a reproducible manifest, not immutable versions; vendor apps can update.
   homebrew = {
+    enableZshIntegration = true;
     enable = true;
     # ChatGPT is the signed-in provisioning channel already present at first boot.
     casks = [ "firefox" ];
@@ -62,6 +64,6 @@ in
     };
   };
 
-  # Do not configure login, firewall, FileVault, SSH, or privacy permissions
+  # Do not configure login, FileVault, SSH, or privacy permissions
   # here. Review and provision access separately at the physical Mac.
 }

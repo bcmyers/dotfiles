@@ -30,6 +30,7 @@ preference or restore application data.
 
 ## What the configuration manages
 
+- macOS application firewall enabled and Homebrew available in interactive Zsh.
 - Pinned Nixpkgs, Home Manager and nix-darwin; developer tools, power settings
   and the `mac-mini-verify` / `mac-mini-backup` commands.
 - Command-line `tailscaled` as a system LaunchDaemon. Enrollment is
@@ -51,8 +52,8 @@ preference or restore application data.
   repository integrity or a successful restore.
 
 Run the offline scripted behavior tests with
-`bash mac-mini/test-scripts.sh`. Native Mac builds, activation and physical
-recovery acceptance tests must still be run on the new mini.
+`bash mac-mini/test-scripts.sh`. Native builds and activation passed on the mini. Physical
+recovery tests remain pending. See RECOVERY.md for approved automated runs.
 
 ## What is not in Git
 

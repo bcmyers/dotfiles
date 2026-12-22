@@ -73,7 +73,7 @@ stops without activating. Inspect partial installs before retrying. The
 installer pins cover initial downloads only. Homebrew packages can change.
 The build checks the Tailscale binaries and the system LaunchDaemon's
 label, RunAtLoad and KeepAlive settings. Inspect existing VPN clients
-before proceeding. Activation installs a system service and a scoped
+before proceeding. Activation enables the macOS application firewall, installs a system service and a scoped
 ts.net resolver. It can interrupt an existing connection on subsequent
 switches. Stay at the Mac, separately approve activation and confirm
 the actual local hostname and sudo prompt in Terminal.
@@ -172,12 +172,12 @@ launchctl print system/com.tailscale.tailscaled | grep 'state ='
 
 For first enrollment, review tailnet access policy and device approval.
 Use the existing tailnet. Run the following only when ready to connect.
-Approve the sign-in link privately. Keep the generated state on the
+Scan the QR code privately on a trusted phone and approve the intended account. Keep the generated state on the
 machine. Never put an auth key, sign-in link or daemon state in Git, Nix
 or chat. Review the device key expiry before leaving it unattended.
 
 ```sh
-sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket up --accept-dns=false --accept-routes=false
+sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket up --qr --timeout=10m --accept-dns=false --accept-routes=false
 /bin/zsh -lic 'mac-mini-verify --tailscale'
 ```
 
