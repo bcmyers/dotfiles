@@ -140,6 +140,13 @@ expect_failure() {
     fi
 }
 
+sed -n '/^allowed_sockets() /,/^}/p' desktop-guard.sh > "$tmp/listeners.sh"
+# shellcheck disable=SC1091
+source "$tmp/listeners.sh"
+listeners=$'p1\nclaunchd\np123\nc.tailscaled-wrapped\np888\ncscreensharingd'
+allowed_sockets 123 <<< "$listeners"
+expect_failure allowed_sockets 999 <<< "$listeners"
+expect_failure allowed_sockets 123 <<< "$listeners"$'\np999\ncother'
 expect_failure bash enable-remote.sh --approved bad.name
 expect_failure bash enable-remote.sh --unapproved test
 expect_failure bash access.sh name "bad.name"

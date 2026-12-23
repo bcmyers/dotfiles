@@ -42,6 +42,25 @@ migrate() {
     [[ $(routes) == "$expected" ]] || die "Check remaining Serve routes"
 }
 
+# The pre-migration Serve route owns sockets on the two Tailscale addresses.
+# Identify that daemon by its system launchd PID, never by a loose name match.
+allowed_sockets() {
+    awk -v daemon="$1" '
+        /^p/ { pid=substr($0,2) }
+        /^c/ && $0 !~ /^c(launchd|screensharingd)$/ && pid!=daemon { bad=1 }
+        END { exit bad }'
+}
+known_listeners() {
+    local daemon sockets rc=0
+    daemon=$(launchctl print system/com.tailscale.tailscaled |
+        awk '$1=="pid" && $2=="=" {print $3}') || return 1
+    [[ $daemon =~ ^[1-9][0-9]*$ ]] || return 1
+    sockets=$(/usr/sbin/lsof -nP -iTCP:5900 -sTCP:LISTEN -F pc 2>&1) || rc=$?
+    # No listener is normal before the user grants Screen Sharing consent.
+    if [[ $rc == 1 && -z $sockets ]]; then return 0; fi
+    [[ $rc == 0 && -n $sockets ]] && allowed_sockets "$daemon" <<< "$sockets"
+}
+
 mode=$1
 deny=$(cat "$2")
 pf -sr | grep -F 'anchor "com.apple/*"' >/dev/null || die "Missing macOS PF anchor"
@@ -63,8 +82,7 @@ enabled || die "Screen Sharing packet filter unavailable"
 "$alf" --getglobalstate | grep -qi 'firewall is enabled' || die "Application firewall disabled"
 blocked || die "Screen Sharing firewall rule unavailable"
 # Reject an unrelated service on Apple's port or legacy VNC authentication.
-if [[ -e /Library/Preferences/com.apple.VNCSettings.txt ]] ||
-    /usr/sbin/lsof -nP -iTCP:5900 -sTCP:LISTEN -F c | grep '^c' | grep -Ev '^c(launchd|screensharingd)$' >/dev/null; then
+if [[ -e /Library/Preferences/com.apple.VNCSettings.txt ]] || ! known_listeners; then
     sync_rules "$deny" || die "Check desktop packet filter"
     die "Review Screen Sharing service and authentication"
 fi
