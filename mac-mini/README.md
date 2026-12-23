@@ -65,3 +65,5 @@ in Nix expressions, derivations or the Nix store. Use per-project devShells
 for Rust, Go, Node, containers and build tools. Add real services as independent
 modules once their data, permissions, start conditions and health checks are
 known, rather than creating speculative daemons.
+
+See [delegated administration](ADMIN.md) for the four passwordless operations, testing and revocation.

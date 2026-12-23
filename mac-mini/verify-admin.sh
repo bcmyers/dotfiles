@@ -14,7 +14,10 @@ case ${1:-} in
 esac
 [[ $EUID != 0 && $out == /nix/store/* ]] || die "Run as the primary user against a store path"
 client="$out/sw/bin/mac-mini-admin"
-file="$out/etc/sudoers.d/10-nix-darwin-extra-config"
+file="$out/mac-mini-sudoers"
+link=sudoers.d/10-nix-darwin-extra-config
+expectedTarget="/private/etc/.$(basename "$(readlink "$file")")"
+[[ $(readlink "$out/etc/$link") == "$expectedTarget" ]] || die "Wrong sudoers target"
 /usr/sbin/visudo -qcsf "$file"
 "$client" --help >/dev/null
 helper=$(awk '/NOPASSWD:/ {print $5; exit}' "$file")
@@ -28,7 +31,8 @@ done)
 [[ $(grep 'NOPASSWD' "$file") == "$expected" ]] || die "Unexpected passwordless commands"
 echo "PASS  Four exact rules and root-owned store helper"
 [[ $1 == --live ]] || exit 0
-cmp -s "$file" /etc/sudoers.d/10-nix-darwin-extra-config || die "Wrong live sudoers fragment"
+[[ $(readlink -f "/etc/$link") == "$expectedTarget" &&
+   $(stat -f '%u:%g:%Lp' "$expectedTarget") == 0:0:440 ]] || die "Wrong live sudoers fragment"
 # -k on each invocation ignores any current sudo timestamp. Avoid running
 # destructive operations even if an unexpected permission is present.
 denied() {

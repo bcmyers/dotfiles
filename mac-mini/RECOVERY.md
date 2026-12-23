@@ -316,3 +316,5 @@ chmod 600 repository password paths
   drill. Fix gaps, document special permissions and repeat the drill on
   a recoverable environment. Keep a copy of the guide and credentials
   accessible away from the Mac.
+
+For authenticated installation and passwordless maintenance of the selected system, see [delegated administration](ADMIN.md).

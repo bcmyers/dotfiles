@@ -70,7 +70,7 @@ persist in the enrolled daemon's state.
    and legacy VNC password access off. This one-time Apple consent is
    for each new installation, not each restart. Do not open router ports
    or enable Funnel. Verify settings again after OS updates.
-6. Run `sudo /run/current-system/sw/bin/mac-mini-access check` and
+6. Run `mac-mini-admin check` and
    `mac-mini-verify`. Confirm the Mac and MagicDNS names agree. In case
    of a collision, review the Machines page before changing a name. A
    separate backup failure is expected until backups are configured.
@@ -79,8 +79,8 @@ persist in the enrolled daemon's state.
 
 The standard boot path needs no interactive shell. Power restoration, the
 Tailscale daemon and the firewall guard operate before desktop login.
-ChatGPT launches only after the user signs in. No local password, permanent
-sudo exception or deploy key is provisioned.
+ChatGPT launches only after the user signs in. No local password or deploy key is provisioned. The
+[admin helper](ADMIN.md) has four narrowly scoped sudo permissions.
 
 From the clean checkout on an already provisioned machine, set `rev` to
 the reviewed commit and `label` to the approved hostname. To check the
@@ -94,7 +94,7 @@ bash mac-mini/bootstrap.sh --ensure-approved "$label" "$rev" </dev/null &&
 If the built output is already active and selected, no system switch runs.
 An unchanged remote setup needs no sudo. For a strictly read-only remote
 check run `bash mac-mini/remote-status.sh "$label"`. This reports the most
-recent guard result. Use the privileged check above for a live PF inspection.
+recent guard result. Use `mac-mini-admin check` for a live PF inspection without a password.
 The first install, a different system generation or a settings repair can
 still require local admin authentication. Missing authorization fails closed.
 After a partial activation use the explicit `--apply-approved` flow instead
