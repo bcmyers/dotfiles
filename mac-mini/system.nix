@@ -17,8 +17,11 @@ in
   # Apply only to the dedicated server, never the laptop.
   networking.applicationFirewall.enable = true;
   power.restartAfterPowerFailure = true;
+  power.restartAfterFreeze = true;
+  power.sleep.allowSleepByPowerButton = false;
   power.sleep.computer = "never";
   power.sleep.display = 10;
+  power.sleep.harddisk = 10;
 
   environment.systemPackages = with pkgs; [
     # SSH starts the app server from the login shell, independent of ChatGPT.app.
