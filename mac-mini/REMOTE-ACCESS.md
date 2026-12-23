@@ -75,6 +75,29 @@ persist in the enrolled daemon's state.
    of a collision, review the Machines page before changing a name. A
    separate backup failure is expected until backups are configured.
 
+## Codex over SSH
+
+The mini installs the Codex CLI in the system profile from the locked
+Nixpkgs input. ChatGPT can update independently. After switching, log in
+over SSH and run `mac-mini-verify` and `codex login status`. Authentication
+stays in the user's account. Sign in with `codex login` if needed.
+
+The desktop SSH client checks `~/.local/bin` before the system profile by
+default. For a mini that used the old manual link, run this once as the
+primary user **after** the switch. It leaves other installations untouched.
+
+```sh
+link="$HOME/.local/bin/codex"
+if [ -x /run/current-system/sw/bin/codex ] &&
+   [ "$(readlink "$link")" = /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex ]; then
+    unlink "$link"
+fi
+```
+
+Reconnect from **Settings → Connections → SSH** and check that the mini's
+chats load. An existing app server can keep its previous version until
+it restarts. Finish any active work before restarting it.
+
 ## Repeat runs without a password
 
 The standard boot path needs no interactive shell. Power restoration, the

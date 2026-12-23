@@ -85,6 +85,8 @@ printf 'Building %s at %s on %s (no activation yet).\n' "$repo" "$revision" "$ho
 "${nix_cmd[@]}" flake check --no-build --no-update-lock-file
 out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#darwinConfigurations.mac-mini.system)
 [[ "$out" == /nix/store/* && -x "$out/sw/bin/darwin-rebuild" ]] || die "Unexpected build result"
+"$out/sw/bin/codex" app-server proxy --help >/dev/null ||
+    die "The system Codex CLI must support the SSH app-server proxy"
 plist="$out/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
 [[ -x "$out/sw/bin/tailscale" && -x "$out/sw/bin/tailscaled" &&
    $(plutil -extract Label raw -o - "$plist") == com.tailscale.tailscaled &&

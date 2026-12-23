@@ -21,6 +21,8 @@ in
   power.sleep.display = 10;
 
   environment.systemPackages = with pkgs; [
+    # SSH starts the app server from the login shell, independent of ChatGPT.app.
+    codex
     git
     curl
     jq

@@ -53,6 +53,14 @@ for tool in nix jq restic; do
     command -v "$tool" >/dev/null 2>&1 && pass "$tool on PATH" || fail "$tool missing from PATH"
 done
 
+# The desktop SSH client prepends its install directory to the login PATH.
+ssh_codex=$(PATH="${CODEX_INSTALL_DIR:-$HOME/.local/bin}:$PATH" command -v codex) || ssh_codex=
+if [[ -x /run/current-system/sw/bin/codex && "$ssh_codex" -ef /run/current-system/sw/bin/codex ]]; then
+    pass "Codex SSH resolves to the active Nix CLI"
+else
+    fail "Codex CLI missing or shadowed on the SSH path. See REMOTE-ACCESS.md"
+fi
+
 power=$(pmset -g custom 2>/dev/null) || power=
 setting_is() {
     printf '%s\n' "$power" | awk -v key="$1" -v expected="$2" '
