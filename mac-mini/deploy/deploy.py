@@ -1,0 +1,346 @@
+"""Local control socket, pinned phone gateway and single-use activation worker."""
+from contextlib import contextmanager
+import ctypes
+import fcntl
+import ipaddress
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import selectors
+import socket
+import stat
+import subprocess as sp
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import approval as auth
+from approval import require, Refused
+
+ROOT = Path("/private/var/db/mac-mini-deploy")
+STATE = ROOT / "state.json"
+WEB = ROOT / "https.sock"
+CONTROL = ROOT / "control.sock"
+PROFILE = Path("/nix/var/nix/profiles/system")
+ACTIVE = Path("/run/current-system")
+SYSTEM = r"/nix/store/[0-9a-z]{32}-darwin-system-[a-zA-Z0-9._+-]+"
+REV = r"[0-9a-f]{40}"
+LABEL = "system/org.nixos.mac-mini-switch"
+NIX = os.environ.get("MINI_NIX")
+ACCOUNT = os.environ.get("MINI_ACCOUNT")
+
+
+def init():
+    os.umask(0o077)
+    os.chdir("/")
+    ROOT.mkdir(mode=0o711, exist_ok=True)
+    meta = ROOT.lstat()
+    require(stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022)
+    ROOT.chmod(0o711)
+
+
+@contextmanager
+def transaction():
+    with (ROOT / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        s = json.loads(STATE.read_bytes()) if STATE.exists() else {}
+        before = dict(s)
+        yield s
+        if before != s:
+            tmp = ROOT / "new"
+            with tmp.open("wb") as f:
+                f.write(json.dumps(s).encode())
+                f.flush()
+                os.fsync(f)
+            os.replace(tmp, STATE)
+
+
+def ts(*args):
+    return sp.check_output([os.environ["MINI_TS"], "--socket=/var/run/tailscaled.socket", *args],
+                           timeout=25, text=True)
+
+
+def configure(args):
+    # Explicit root-only pairing. No enrollment just because credentials went missing.
+    with transaction() as s:
+        require("running" not in s and "ticket" not in s, "Deployment in progress")
+        routes = json.loads(ts("serve", "status", "--json")) or {}
+        tcp = routes.get("TCP", {})
+        require(not any((routes.get("AllowFunnel") or {}).values()), "Funnel must be off")
+        if args == ["unpair"]:
+            require("host" in s)
+            if "443" in tcp:
+                require(ours(routes, s["host"]), "Unexpected HTTPS route")
+                ts("serve", "--yes", "--https=443", "off")
+            s.clear()
+            return
+        require("key" not in s, "Already paired. Revoke locally first")
+        net = json.loads(ts("status", "--json"))
+        me = net["Self"]
+        host = me["DNSName"].rstrip(".")
+        require(me["Online"] and host in net["CertDomains"] and
+                re.fullmatch(r"[a-z0-9-]+[.][a-z0-9-]+[.]ts[.]net", host), "Check Tailscale HTTPS")
+        peers = [n for n in net["Peer"].values() if n["OS"] == "iOS" and not n.get("Tags")
+                 and n["UserID"] == me["UserID"] and (len(args) == 1 or args[1] in n["TailscaleIPs"])]
+        require(len(peers) == 1, "Specify one personal iPhone's Tailscale IP after pair")
+        require(stat.S_ISSOCK(WEB.lstat().st_mode), "Deployment daemon unavailable")
+        if "443" not in tcp:
+            require(not routes.get("Web"), "Review existing web routes")
+            ts("serve", "--bg", "--yes", "--https=443", "unix:" + str(WEB))
+        updated = json.loads(ts("serve", "status", "--json"))
+        require(ours(updated, host) and all(updated["TCP"].get(k) == v for k, v in tcp.items())
+                and not any((updated.get("AllowFunnel") or {}).values()), "Check Tailscale routes")
+        s.clear()
+        s.update(auth.pairing(host, peers[0]["ID"], me["UserID"]))
+        print("Pair in Safari within 30 minutes at https://" + host + "/")
+
+
+def ours(routes, host):
+    return (routes.get("TCP", {}).get("443") == {"HTTPS": True} and
+            routes.get("Web") == {host + ":443": {"Handlers": {"/": {"Proxy": "unix:" + str(WEB)}}}})
+
+
+def phone(s, q):
+    require(s.get("host") and q["host"] in (s["host"], s["host"] + ":443") and
+            q["proto"] == "https" and q["login"])
+    if q["action"] in ("pair", "approve"):
+        require(q.get("origin") == "https://" + s["host"])
+    peer = json.loads(ts("whois", "--json", str(ipaddress.ip_address(q["addr"]))))
+    node = peer["Node"]
+    require(node["StableID"] == s["phone"] and node["User"] == s["owner"] and
+            not node.get("Tags") and not node.get("Expired") and
+            q["login"] == peer["UserProfile"]["LoginName"])
+
+
+def selected():
+    path = str(ACTIVE.resolve(strict=True))
+    require(re.fullmatch(SYSTEM, path) and path == str(PROFILE.resolve(strict=True)),
+            "Review active and selected generations")
+    return path
+
+
+def revision(out):
+    require(re.fullmatch(SYSTEM, out))
+    path = Path(out)
+    meta = path.lstat()
+    require(stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o222)
+    for name, mode in (("activate", 0o555), ("systemConfig", 0o444)):
+        meta = (path / name).lstat()
+        require(meta.st_uid == 0 and stat.S_ISREG(meta.st_mode) and stat.S_IMODE(meta.st_mode) == mode)
+    require((path / "systemConfig").read_text().strip() == out)
+    version = str((path / "darwin-version.json").resolve(strict=True))
+    require(re.fullmatch(r"/nix/store/[0-9a-z]{32}-darwin-version[.]json", version))
+    return json.loads(Path(version).read_bytes()).get("configurationRevision")
+
+
+def unprivileged():
+    user = pwd.getpwnam("_www")
+    return dict(user=user.pw_uid, group=user.pw_gid, extra_groups=[])
+
+
+def evaluate(rev):
+    # Independently resolve a fixed public repository and full commit. No user
+    # checkout, tokens, user Nix config, root evaluation or flake-provided commands.
+    require(isinstance(rev, str) and re.fullmatch(REV, rev), "Supply a full Git commit")
+    with tempfile.TemporaryDirectory(dir="/private/var/tmp") as tmp:
+        low = unprivileged()
+        os.chown(tmp, low["user"], low["group"])
+        env = dict(PATH="/usr/bin:/bin:/usr/sbin:/sbin", HOME=tmp, TMPDIR=tmp, USER="_www",
+                   NIX_REMOTE="daemon", NIX_SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt")
+        url = "github:bcmyers/dotfiles/" + rev + "#darwinConfigurations.mac-mini.system.outPath"
+        out = sp.check_output([NIX + "/nix", "eval", "--raw", "--no-update-lock-file",
+                               "--option", "allow-import-from-derivation", "false",
+                               "--option", "accept-flake-config", "false", url],
+                              timeout=180, text=True, env=env, **low)
+    require(re.fullmatch(SYSTEM, out) and os.path.exists(out), "Build the published commit first")
+    # Confirm registration in the multi-user store before inspecting files.
+    sp.run([NIX + "/nix-store", "-q", "--hash", out], check=True, timeout=15, stdout=sp.DEVNULL)
+    require(revision(out) == rev, "Build does not record this Git revision")
+    return out
+
+
+def control(args):
+    if args[:1] == ["request"] and len(args) == 2:
+        with transaction() as s:
+            auth.expire(s)
+            require("host" in s and not any(k in s for k in ("pending", "ticket", "running")),
+                    "Check pairing and outstanding requests")
+        target = evaluate(args[1])
+        with transaction() as s:
+            base = selected()
+            auth.request(s, args[1], base, target)
+            old = revision(base)
+            if old and re.fullmatch(REV, old):
+                s["pending"]["fromRev"] = old
+            return auth.status(s)
+    with transaction() as s:
+        if args == ["cancel"]:
+            require("pending" in s, "No waiting request")
+            del s["pending"]
+            s["result"] = "Request cancelled"
+        else:
+            require(args == ["status"])
+        return auth.status(s)
+
+
+def remote(q):
+    action = q["action"]
+    with transaction() as s:
+        phone(s, q)
+        if action == "home":
+            return {}
+        if action == "state":
+            return auth.page(s)
+        auth.verify(s, action, q["credential"])
+    if action == "approve":
+        try:
+            sp.run(["/bin/launchctl", "kickstart", LABEL], check=True, timeout=10)
+        except Exception:
+            with transaction() as s:
+                if s.pop("ticket", None):
+                    s["result"] = "Could not start worker"
+            raise
+    return {}
+
+
+def activate(item):
+    out = item["output"]
+    require(selected() == item["current"] and revision(out) == item["revision"],
+            "Stale or missing generation")
+    # Same profile/activate sequence as the pinned darwin-rebuild switch.
+    # Run nix-darwin preflight before changing the boot generation.
+    cmd = [out + "/activate"]
+    # Bypass the env -i shebang only for preflight so checkActivation survives.
+    sp.run([os.environ["MINI_BASH"], *cmd], env={"checkActivation": "1"}, check=True)
+    require(selected() == item["current"])
+    sp.run([NIX + "/nix-env", "-p", str(PROFILE), "--set", out], check=True)
+    sp.run(cmd, check=True)
+    require(selected() == out, "Activation did not select the approved output")
+
+
+def switch():
+    # Home Manager and Homebrew output belongs in a private, local log.
+    fd = os.open(ROOT / "activation.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    os.close(fd)
+    with transaction() as s:
+        if "ticket" not in s:
+            return
+        try:
+            item = auth.consume(s)
+        except Refused:
+            s["result"] = "Approval expired"
+            return
+    result = "Deployment failed. Review the mini"
+    try:
+        print("Activating", item["revision"], item["output"], flush=True)
+        activate(item)
+        result = "Deployed " + item["revision"][:12]
+    finally:
+        with transaction() as s:
+            s.pop("running", None)
+            s["result"] = result
+        print(result, flush=True)
+
+
+def listener(path, mode):
+    path.unlink(missing_ok=True)
+    sock = socket.socket(socket.AF_UNIX)
+    sock.bind(str(path))
+    path.chmod(mode)
+    sock.listen(8)
+    return sock
+
+
+def send(sock, msg):
+    sock.sendall(json.dumps(msg).encode() + b"\n")
+
+
+def handle(data, function):
+    try:
+        return function(json.loads(data))
+    except Refused as e:
+        return {"error": str(e)}
+    except Exception as e:
+        print("Request failed:", type(e).__name__, file=sys.stderr)
+        return {"error": "Check the service log (" + type(e).__name__ + ")"}
+
+
+def local(sock):
+    with sock:
+        sock.settimeout(3)
+        uid, gid = ctypes.c_uint(), ctypes.c_uint()
+        result = ctypes.CDLL(None).getpeereid(sock.fileno(), ctypes.byref(uid), ctypes.byref(gid))
+        if result == 0 and uid.value == pwd.getpwnam(ACCOUNT).pw_uid:
+            send(sock, handle(sock.makefile("rb").readline(512), control))
+
+
+def serve():
+    web = listener(WEB, 0o600)
+    client = listener(CONTROL, 0o666)
+    parent, child = socket.socketpair()
+    files = (web.fileno(), child.fileno())
+    proc = sp.Popen([sys.executable, "-IB", str(Path(__file__).with_name("web.py")), *map(str, files)],
+                    pass_fds=files, **unprivileged())
+    web.close()
+    child.close()
+    stream = parent.makefile("rb")
+    sel = selectors.DefaultSelector()
+    sel.register(client, selectors.EVENT_READ)
+    sel.register(parent, selectors.EVENT_READ)
+    while proc.poll() is None:
+        for key, _ in sel.select(5):
+            if key.fileobj is client:
+                try:
+                    local(client.accept()[0])
+                except OSError:
+                    pass
+            else:
+                data = stream.readline(65536)
+                require(data and data.endswith(b"\n"), "Frontend disconnected")
+                send(parent, handle(data, remote))
+    raise SystemExit("Web service exited")
+
+
+def main(args):
+    if args in ([], ["--help"]):
+        print("mac-mini-deploy status | request FULL_COMMIT | cancel | pair [PHONE_IP] | unpair")
+        return
+    if os.geteuid():
+        require(args in (["status"], ["cancel"]) or (len(args) == 2 and args[0] == "request"))
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(210)
+            sock.connect(str(CONTROL))
+            send(sock, args)
+            reply = json.loads(sock.makefile("rb").readline(8192))
+            if "error" in reply:
+                raise SystemExit(reply["error"])
+            print(json.dumps(reply, indent=2))
+        return
+
+    init()
+    os.environ.update(HOME="/var/root", USER="root", LOGNAME="root", LC_ALL="C")
+    if args == ["clear-interrupted"]:
+        # Recovery after a crash or power loss. Never recreate an approval.
+        report = sp.check_output(["/bin/launchctl", "print", LABEL], text=True)
+        require(re.search(r"(?m)^\s*state = not running$", report), "Worker busy")
+        with transaction() as s:
+            require("running" in s or "ticket" in s, "No interrupted switch")
+            s.pop("ticket", None)
+            s.pop("running", None)
+            s["result"] = "Interrupted deployment cleared"
+    elif args == ["serve"]:
+        serve()
+    elif args == ["switch"]:
+        switch()
+    elif args == ["unpair"] or (args[0] == "pair" and len(args) <= 2):
+        configure(args)
+    else:
+        raise SystemExit("Unexpected privileged operation")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

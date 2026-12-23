@@ -1,0 +1,114 @@
+"""Offline WebAuthn and authorization tests. No deployed credentials or sudo."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import secrets
+import struct
+import sys
+from unittest.mock import patch
+
+import cbor2
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from webauthn.helpers.exceptions import WebAuthnException
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import approval as a
+import deploy
+import web
+
+host = "mini.test"
+origin = "https://" + host
+key = ec.generate_private_key(ec.SECP256R1())
+cid = secrets.token_bytes(32)
+rp = hashlib.sha256(host.encode()).digest()
+
+
+def credential(options, create=False, uv=True, site=origin):
+    client = json.dumps({"type": "webauthn.create" if create else "webauthn.get",
+                         "origin": site, "challenge": options["challenge"]}).encode()
+    response = {"clientDataJSON": a.enc(client)}
+    data = rp + struct.pack(">BI", 1 + 4 * uv + 64 * create, 0)
+    if create:
+        k = key.public_key().public_numbers()
+        public = {1: 2, 3: -7, -1: 1, -2: k.x.to_bytes(32), -3: k.y.to_bytes(32)}
+        data += bytes(16) + struct.pack(">H", len(cid)) + cid + cbor2.dumps(public)
+        response["attestationObject"] = a.enc(cbor2.dumps(dict(fmt="none", attStmt={}, authData=data)))
+    else:
+        response["authenticatorData"] = a.enc(data)
+        signed = data + hashlib.sha256(client).digest()
+        response["signature"] = a.enc(key.sign(signed, ec.ECDSA(hashes.SHA256())))
+    return dict(id=a.enc(cid), rawId=a.enc(cid), type="public-key", response=response)
+
+
+def denied(fn, *args):
+    try:
+        fn(*args)
+    except (a.Refused, WebAuthnException):
+        return
+    raise AssertionError("Unexpected authorization")
+
+
+s = a.pairing(host, "phone", 42)
+opts = a.page(s)["options"]
+assert opts["authenticatorSelection"]["userVerification"] == "required"
+reg = credential(opts, create=True)
+denied(a.verify, s, "pair", credential(opts, create=True, uv=False))
+denied(a.verify, s, "pair", credential(opts, create=True, site="https://different.test"))
+a.verify(s, "pair", reg)
+denied(a.verify, s, "pair", reg)
+assert "options" not in a.page(s)
+denied(a.request, s, "a" * 40, "current", "current")
+a.request(s, "a" * 40, "current", "target")
+denied(a.request, s, "b" * 40, "current", "another")
+opts = a.page(s)["options"]
+assert opts["userVerification"] == "required"
+proof = credential(opts)
+denied(a.verify, s, "approve", credential(opts, uv=False))
+denied(a.verify, s, "approve", credential(opts, site="https://different.test"))
+denied(a.verify, s, "approve", dict(proof, id="different"))
+for field in s["pending"]:
+    modified = dict(s, pending=dict(s["pending"], **{field: a.now()+30 if field == "expires" else "changed"}))
+    denied(a.verify, modified, "approve", proof)
+with patch.object(a, "now", return_value=s["pending"]["expires"]):
+    denied(a.verify, dict(s), "approve", proof)
+assert "ticket" not in s
+
+# Exercise the web-to-broker contract including the forwarded iPhone identity.
+q = dict(action="approve", addr="100.64.0.1", host=host, proto="https", origin=origin, login="owner")
+peer = dict(Node=dict(StableID="phone", User=42), UserProfile=dict(LoginName="owner"))
+with patch.object(deploy, "ts", return_value=json.dumps(peer)):
+    deploy.phone(s, q)
+    for field in ("phone", "owner"):
+        denied(deploy.phone, dict(s, **{field: "other"}), q)
+    for field in ("origin", "host", "proto", "login"):
+        denied(deploy.phone, s, dict(q, **{field: "other"}))
+    payload = json.dumps(proof).encode()
+    env = dict(REQUEST_METHOD="POST", PATH_INFO="/approve", CONTENT_TYPE="application/json",
+               HTTP_X_FORWARDED_FOR=q["addr"], HTTP_X_FORWARDED_HOST=host, HTTP_X_FORWARDED_PROTO="https",
+               HTTP_TAILSCALE_USER_LOGIN="owner", HTTP_ORIGIN=origin)
+    def broker(message):
+        deploy.phone(s, message)
+        a.verify(s, message["action"], message["credential"])
+        return {}
+    def post(headers):
+        codes = []
+        web.application(broker)({**headers, "wsgi.input": io.BytesIO(payload)}, lambda c, _: codes.append(c))
+        return codes[0]
+    assert post(dict(env, HTTP_ORIGIN="https://other.test")) == "403 Forbidden"
+    assert post(env) == "200 OK"
+    assert post(env) == "403 Forbidden"
+
+assert "pending" not in s and "ticket" in s
+with patch.object(a, "now", return_value=s["ticket"]["until"]):
+    denied(a.consume, dict(s))
+item = a.consume(s)
+assert "ticket" not in s and item["output"] == "target"
+with patch.object(deploy, "selected", return_value="stale"):
+    denied(deploy.activate, item)
+denied(deploy.evaluate, "--help")
+del s["running"]
+a.request(s, item["revision"], item["current"], item["output"])
+denied(a.verify, s, "approve", proof)
+print("PASS: phone, origin, registration, UV, exact request, expiry, activation guard and replay")

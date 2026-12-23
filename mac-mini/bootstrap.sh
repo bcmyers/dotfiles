@@ -100,6 +100,15 @@ guard="$out/Library/LaunchDaemons/org.nixos.mac-mini-desktop-guard.plist"
 "$out/sw/bin/mac-mini-access" --help >/dev/null
 /sbin/pfctl -q -a com.apple/000.mac-mini-desktop -nf mac-mini/desktop.pf
 /bin/bash mac-mini/verify-admin.sh --build "$out"
+deploy="$out/sw/bin/mac-mini-deploy"
+"$deploy" --help >/dev/null
+[[ "$(plutil -extract configurationRevision raw -o - "$out/darwin-version.json")" == "$revision" ]] ||
+    die "Deployment revision does not match the checkout"
+for label in deploy switch; do
+    job="org.nixos.mac-mini-$label"
+    file="$out/Library/LaunchDaemons/$job.plist"
+    [[ $(plutil -extract Label raw -o - "$file") == "$job" ]] || die "Check $job"
+done
 printf 'Built %s\n' "$out"
 [[ "$mode" == apply ]] || exit 0
 
