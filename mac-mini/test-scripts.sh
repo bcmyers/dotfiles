@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 bash -n first-boot.sh
 bash -n check-volume.sh
 bash -n desktop-guard.sh
+bash -n chrome-extension.sh
 python3 -IB - <<'PY'
 import runpy
 from pathlib import Path
@@ -170,6 +171,55 @@ chrome_test() (
 MOCK_RUNNING=150.0.1.2 chrome_test >/dev/null
 MOCK_RUNNING=149.0.1.0 expect_failure chrome_test
 MOCK_RUNNING=150.0.1.2 MOCK_UPDATER=unrelated expect_failure chrome_test
+
+# Exercise Chrome's machine-wide extension file in a disposable Library.
+(
+    export library="$tmp/Library" manifest="$tmp/store.json" extensionId=hehggadaopoacecdllhhajmbjkdcmajg
+    mkdir -p "$library/Application Support"
+    printf '%s' '{"external_update_url":"https://clients2.google.com/service/update2/crx"}' > "$manifest"
+    stat() {
+        case "$2" in
+            %u:%g:%Lp) echo "${MOCK_DIR:-0:80:755}" ;;
+            %u:%l) echo "${MOCK_FILE:-0:1}" ;;
+            %u:%g:%Lp:%l) echo 0:0:644:1 ;;
+            *) return 1 ;;
+        esac
+    }
+    install() {
+        [[ $2 == -o && $3 == root && $4 == -g && $5 == wheel && $6 == -m ]] || return 1
+        case "$1:$7" in
+            -d:0755) mkdir "$8" ;;
+            -C:0644) cp "$8" "$9" ;;
+            *) return 1 ;;
+        esac
+    }
+    export -f stat install
+    target="$library/Application Support/Google/Chrome/External Extensions/$extensionId.json"
+    expect_failure bash chrome-extension.sh check
+    [[ ! -e "$library/Application Support/Google" ]]
+    MOCK_DIR=0:0:757 expect_failure bash chrome-extension.sh install
+    MOCK_DIR=501:0:755 expect_failure bash chrome-extension.sh install
+    MOCK_DIR=0:20:755 expect_failure bash chrome-extension.sh install
+    bash chrome-extension.sh install
+    bash chrome-extension.sh install
+    bash chrome-extension.sh check
+    cmp "$manifest" "$target"
+    MOCK_FILE=0:2 expect_failure bash chrome-extension.sh install
+    echo '{}' > "$target"
+    expect_failure bash chrome-extension.sh check
+    mv "$target" "$tmp/other.json"
+    ln -s "$tmp/other.json" "$target"
+    expect_failure bash chrome-extension.sh install
+    [[ $(cat "$tmp/other.json") == '{}' ]]
+    mv "$target" "$tmp/link.json"
+    bash chrome-extension.sh install
+    bash chrome-extension.sh check
+    mv "$library/Application Support/Google" "$tmp/Google"
+    ln -s "$tmp/Google" "$library/Application Support/Google"
+    expect_failure bash chrome-extension.sh check
+    expect_failure bash chrome-extension.sh install
+) >/dev/null
+
 expect_failure bash enable-remote.sh --approved bad.name
 expect_failure bash enable-remote.sh --unapproved test
 expect_failure bash access.sh name "bad.name"

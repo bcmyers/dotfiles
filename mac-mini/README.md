@@ -66,8 +66,9 @@ tracking. The rest of the deployment is independent of this step.
   settings are changed. See [REMOTE-ACCESS.md](REMOTE-ACCESS.md) for the
   explicit SSH and desktop setup, direct-port restrictions, GUI app
   launch and pre-login acceptance tests.
-- Google Chrome Stable via Homebrew. Nix seeds a local Codex
-  profile on first launch. [Finish browser setup](RECOVERY.md#chrome-for-codex)
+- Google Chrome Stable via Homebrew. Nix seeds a local profile on first
+  launch and registers OpenAI's ChatGPT extension with Chrome. Relaunch
+  Chrome and [enable the extension](RECOVERY.md#chrome-for-codex)
   once per account. Chrome and ChatGPT update independently. The nightly
   check verifies Google Updater and looks for a pending Chrome relaunch.
   Activation leaves unrelated Homebrew installations alone.

@@ -15,11 +15,24 @@ let
       import_search_engine = false;
     };
   });
+  # OpenAI's ChatGPT browser control extension. Chrome downloads and updates
+  # it from the Web Store and prompts each user before granting permissions.
+  extensionId = "hehggadaopoacecdllhhajmbjkdcmajg";
+  extensionManifest = pkgs.writeText "${extensionId}.json" (builtins.toJSON {
+    external_update_url = "https://clients2.google.com/service/update2/crx";
+  });
+  chromeExtension = pkgs.writeShellScript "mac-mini-chrome-extension" (''
+    export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    library=/Library
+    extensionId=${extensionId}
+    manifest=${extensionManifest}
+  '' + builtins.readFile ./chrome-extension.sh);
   browser = pkgs.writeShellScriptBin "mac-mini-browser" (''
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin
     account=${pkgs.lib.escapeShellArg username}
     handlers=${./browser-default.swift}
     json=${pkgs.jq}/bin/jq
+    extension=${chromeExtension}
   '' + builtins.readFile ./browser.sh);
   verify = pkgs.writeShellScriptBin "mac-mini-verify" (builtins.readFile ./verify.sh);
   backup = pkgs.writeShellScriptBin "mac-mini-backup" (builtins.readFile ./backup.sh);
@@ -94,6 +107,7 @@ in
       /usr/bin/install -C -o root -g wheel -m 0644 ${chromeInitial} "$target"
       /usr/bin/cmp -s ${chromeInitial} "$target"
     )
+    ${chromeExtension} install
   '';
 
   # Google Updater installs releases. Chrome can relaunch with no open

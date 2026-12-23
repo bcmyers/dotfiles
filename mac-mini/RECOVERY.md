@@ -196,6 +196,7 @@ the only working remote path.
    Chrome setup on this Mac. Existing profiles stay untouched. Confirm
    the browser is signed out in Chrome since automated checks only read
    the seed. Keep the primary profile on this dedicated Mac for Codex.
+   Chrome may display a name such as Work even when the seed says Codex.
 2. As the primary user, run `mac-mini-browser set-default` and confirm the
    macOS browser choice if asked. Alternatively choose Google Chrome in
    System Settings → Desktop & Dock → Default web browser. Both HTTP and
@@ -212,10 +213,19 @@ the only working remote path.
    Firefox. If `brew list --cask --versions firefox` shows the old cask, run
    `HOMEBREW_NO_AUTOREMOVE=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 /opt/homebrew/bin/brew uninstall --cask firefox`.
    Leave the Firefox profile intact. Avoid `--zap` and general cleanup.
-5. On the mini, open ChatGPT → Settings → Computer Use → Google Chrome.
-   Install the required plugin if prompted, then select Install and review
-   the ChatGPT extension permissions in Chrome. Return to Computer Use and
-   confirm it shows Manage. In a new Codex chat on this host, try
+5. Nix registers [ChatGPT by OpenAI](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg)
+   using Google's [external extension mechanism](https://developer.chrome.com/docs/extensions/how-to/distribute/install-extensions).
+   All users on this mini get the Web Store registration. Chrome downloads
+   updates and each profile controls its own permissions. The browser
+   check verifies the registration file only. If Chrome was running when
+   you deployed, finish active work, quit Chrome fully and reopen it.
+   Review the permissions and choose **Enable extension**. If the prompt
+   is hidden, check Chrome's menu and `chrome://extensions`. A previous
+   removal can suppress automatic installation. In that case, use the
+   official store link above to add the extension again.
+6. On the mini, open ChatGPT → Settings → Computer Use → Google Chrome.
+   Install the required plugin if prompted. Confirm Chrome shows Manage
+   and turn on its toggle. In a new Codex chat on this host, try
    `@Chrome open https://example.com and tell me the page title`. See
    [OpenAI's browser extension guide](https://learn.chatgpt.com/docs/chrome-extension).
    Review site permissions individually. Keep personal sign-ins out of Nix.

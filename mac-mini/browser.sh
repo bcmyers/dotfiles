@@ -50,5 +50,6 @@ case $1 in
                     .signin.allowed_on_next_startup == false' \
             "/Library/Google/Google Chrome Initial Preferences" >/dev/null ||
             die "Check Chrome first-run settings"
+        "$extension" check
         updates ;;
 esac

@@ -131,7 +131,7 @@ fi
     && pass "Application firewall enabled" || fail "Firewall status not verified"
 
 if mac-mini-browser check; then
-    pass "Chrome HTTP/HTTPS handlers, first-run settings and Google Updater"
+    pass "Chrome handlers, first-run settings, ChatGPT registration and Google Updater"
 else
     fail "Check Chrome setup with mac-mini-browser check"
 fi
