@@ -19,8 +19,10 @@ The first command evaluates and builds without activation; the second repeats
 the pinned build, requests an explicit hostname confirmation and activates
 using nix-darwin's normal system generation mechanism. It refuses other
 hardware, root invocation, the wrong local account or dirty tracked changes.
-Neither command changes the flake lockfile. Use the same build/apply commands
-for subsequent reviewed changes.
+Neither command changes the flake lockfile. After the first authenticated
+switch and remote setup, follow [iPhone deployment approval](DEPLOY.md).
+The phone can approve a new published revision while the operator runs
+the build and checks the result without a local password prompt.
 
 If activation fails, inspect the error before retrying. Keep the previous
 system generation until recovery tests pass. View generations with

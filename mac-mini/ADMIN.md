@@ -12,7 +12,9 @@ stored password or general authorization for a shell.
 | `mac-mini-admin repair-remote` | Enforce the configured network restrictions and narrow the stock Screen Sharing group to the primary user. Verify remote settings. No new enrollment, SSH enablement, relay creation or Apple consent. |
 | `mac-mini-admin reapply` | Execute the immutable activation program only when the selected system profile and running output agree. May reload managed services and run Homebrew and Home Manager under the primary user. |
 
-For a new system output, follow [the reviewed activation process](RECOVERY.md).
+For a different system output, use [iPhone approval](DEPLOY.md) after
+pairing, or [the administrator activation process](RECOVERY.md) for
+bootstrap and recovery. The phone service is separate from sudoers.
 The build checks the sudoers fragment before switching. Activation installs
 a root-owned 0440 copy under /private/etc and links it through nix-darwin's
 managed /etc/static. The copy is versioned by its source store name so
@@ -24,8 +26,8 @@ Once installed, the helper never takes a caller-supplied service, script,
 path, host name or revision. `bootstrap.sh --ensure-approved` skips a matched
 output and `--apply-approved` uses the helper to reapply that same output.
 Neither operation grants passwordless selection of a different generation.
-Privilege changes and switching to newly built code require separate admin
-authentication. A mismatch in the system profile or managed job requires
+Privilege changes and switching to newly built code require a separate
+verified phone approval or administrator authentication. A mismatch in the system profile or managed job requires
 review and possibly an authenticated switch.
 
 Run this from the checkout as the primary user, without sudo. The live test

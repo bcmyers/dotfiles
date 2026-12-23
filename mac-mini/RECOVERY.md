@@ -318,3 +318,11 @@ chmod 600 repository password paths
   accessible away from the Mac.
 
 For authenticated installation and passwordless maintenance of the selected system, see [delegated administration](ADMIN.md).
+
+### Phone approval after recovery
+
+After recovering the initial generation and private remote access, follow
+[the pairing and deployment procedure](DEPLOY.md). Pairing is specific to
+this installation and phone. A checkout alone cannot restore this trust.
+Keep an independent Mac administrator recovery method available. Verify
+one reviewed change from the phone before leaving the mini unattended.
