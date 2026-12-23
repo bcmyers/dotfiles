@@ -7,6 +7,9 @@ bash -n first-boot.sh
 bash -n check-volume.sh
 bash -n desktop-guard.sh
 bash -n chrome-extension.sh
+bash -n identity.sh
+bash -n test-developer.sh
+bash identity.sh --help >/dev/null
 python3 -IB - <<'PY'
 import runpy
 from pathlib import Path

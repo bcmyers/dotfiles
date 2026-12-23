@@ -45,6 +45,9 @@ folders. See [Apple’s folder sync guide](https://support.apple.com/en-us/12662
 
 ## What the configuration manages
 
+See [developer access](DEVELOPER.md) for the trusted workspace, SSH signing,
+GitHub authentication and recovery recipients.
+
 [desktop.nix](desktop.nix) manages the primary user's desktop, Dock, Finder,
 input, screen saver and other preferences. Activation replaces pinned apps
 and clears Dock file and folder shortcuts. The wallpaper applies at GUI login.
