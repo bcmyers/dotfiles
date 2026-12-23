@@ -16,6 +16,7 @@ let
   '' + builtins.readFile ./access.sh);
 in
 {
+  imports = [ (import ./permissions.nix { inherit access guard members rules; }) ];
   environment.systemPackages = [ access ];
   # Only the stock admin-group default or the intended explicit membership is managed.
   # This does not grant Screen Sharing consent or turn on Remote Management.

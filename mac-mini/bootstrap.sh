@@ -99,6 +99,7 @@ guard="$out/Library/LaunchDaemons/org.nixos.mac-mini-desktop-guard.plist"
     die "Missing or invalid desktop protection job"
 "$out/sw/bin/mac-mini-access" --help >/dev/null
 /sbin/pfctl -q -a com.apple/000.mac-mini-desktop -nf mac-mini/desktop.pf
+/bin/bash mac-mini/verify-admin.sh --build "$out"
 printf 'Built %s\n' "$out"
 [[ "$mode" == apply ]] || exit 0
 
@@ -122,6 +123,14 @@ if [[ $1 == --ensure-approved &&
       $(/usr/bin/readlink -f /nix/var/nix/profiles/system) == "$out" ]]; then
     echo "Built system already selected and active. Skipping privileged switch."
     exit 0
+fi
+
+# An administrator-selected output can be replayed without authorizing
+# darwin-rebuild or evaluating a user-writable checkout under passwordless sudo.
+if [[ $1 == --apply-approved &&
+      $(/usr/bin/readlink -f /run/current-system) == "$out" &&
+      $(/usr/bin/readlink -f /nix/var/nix/profiles/system) == "$out" ]]; then
+    exec "$out/sw/bin/mac-mini-admin" reapply
 fi
 
 # Use nix-darwin's switch mechanism so the system profile and generations remain

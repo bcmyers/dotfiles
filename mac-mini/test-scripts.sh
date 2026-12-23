@@ -7,7 +7,8 @@ bash -n first-boot.sh
 bash -n check-volume.sh
 bash -n desktop-guard.sh
 bash -n sharing-members.sh
-for script in bootstrap.sh verify.sh backup.sh access.sh enable-remote.sh remote-status.sh; do
+bash -n admin-root.sh
+for script in bootstrap.sh verify.sh backup.sh access.sh enable-remote.sh remote-status.sh verify-admin.sh; do
     bash -n "$script"
     bash "$script" --help >/dev/null
 done
@@ -129,6 +130,9 @@ MOCK_FV='FileVault is Off.' bash check-volume.sh --allow-filevault-off >/dev/nul
 expect_failure env MOCK_FV='Unknown' bash check-volume.sh --allow-filevault-off
 expect_failure env MOCK_FV='FileVault is Off.' MOCK_FV_RC=1 bash check-volume.sh --allow-filevault-off
 expect_failure bash first-boot.sh invalid --install-approved
+expect_failure bash verify-admin.sh --live extra
+expect_failure bash verify-admin.sh --build
+expect_failure bash verify-admin.sh --build /tmp
 expect_failure bash bootstrap.sh --ensure-approved test-mini
 expect_failure bash bootstrap.sh --ensure-approved test-mini invalid
 expect_failure bash remote-status.sh invalid.name
