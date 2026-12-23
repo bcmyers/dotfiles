@@ -20,8 +20,9 @@ Keep Remote Management and Remote Login off. Keep a working Tailscale
 SSH session open during migration. Activation can interrupt Screen Sharing.
 
 1. The launchd guard updates a dedicated PF anchor at startup and every
-   minute. It keeps the application firewall enabled and its block on
-   `screensharingd` in place. PF blocks inbound TCP 22, TCP/UDP 3283,
+   minute. It keeps the application firewall enabled. On its first run
+   after boot, it requests a block on Screen Sharing before waiting for
+   the Nix store. PF blocks inbound TCP 22, TCP/UDP 3283,
    TCP 5900 and UDP 5900–5902 outside loopback by default.
 2. For Screen Sharing only, PF allows TCP 5900 and UDP 5900–5902 through
    the mini's verified Tailscale tunnel to its own Tailscale addresses.
@@ -34,6 +35,12 @@ SSH session open during migration. Activation can interrupt Screen Sharing.
    from the mini's media streams. The guard stops for review if Funnel is
    enabled or the route differs. It checks that other routes, including
    the [iPhone approval service](DEPLOY.md) on HTTPS 443, stay unchanged.
+4. Only after verifying PF, the listener and the local account restriction
+   does the guard allow `screensharingd` in the application firewall. Failed
+   enforcement restores its block. PF enforces the network boundary. The
+   app permission persists across reboots, so verify protection at startup
+   separately and keep the mini on a trusted LAN. A missing or disabled PF
+   can leave a gap until the guard runs.
 
 Activation narrows the standard Screen Sharing service access group from
 all administrators to the explicit primary account. Unexpected membership
@@ -168,7 +175,7 @@ of assuming that a matching profile proves every activation step finished.
 ## Roll back to the previous Standard-only setup
 
 1. Keep Tailscale SSH available. [Restore the previous generation](README.md#repeatable-provisioning)
-   with the old guard. Run `mac-mini-admin restart-guard` and confirm
+   with the original proxy-only guard. Run `mac-mini-admin restart-guard` and confirm
    `sudo /run/current-system/sw/bin/mac-mini-access guard` succeeds.
 2. Inspect `sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket serve status`.
    A rollback does not restore the removed forward. If TCP 5900 is absent

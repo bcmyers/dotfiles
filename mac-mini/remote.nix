@@ -4,6 +4,7 @@ let
   guard = pkgs.writeShellScript "mac-mini-desktop-guard" (''
     cli=${pkgs.tailscale}/bin/tailscale
     json=${pkgs.jq}/bin/jq
+    checkMembers() { ${members} check ${lib.escapeShellArg username} "$json"; }
     peerRules() { ${pkgs.python3}/bin/python3 -IB ${./desktop-peers.py} "$cli"; }
   '' + builtins.readFile ./desktop-guard.sh);
   members = pkgs.writeShellScript "mac-mini-sharing-members" (builtins.readFile ./sharing-members.sh);
@@ -37,9 +38,17 @@ in
   # Independent of GUI login. Refresh exact peer addresses and the tunnel interface.
   # Keep the default deny rules even before Tailscale enrollment.
   launchd.daemons.mac-mini-desktop-guard = {
-    command = "${guard} enforce ${rules}";
     serviceConfig = {
       Label = "org.nixos.mac-mini-desktop-guard";
+      # The app rule persists across reboots but the PF anchor does not.
+      # Close Screen Sharing on the first launch, even before the store mounts.
+      ProgramArguments = [ "/bin/sh" "-c" ''
+        if [ ! -s /var/run/org.nixos.mac-mini-desktop.token ]; then
+          /usr/libexec/ApplicationFirewall/socketfilterfw --blockapp \
+            /System/Library/CoreServices/RemoteManagement/screensharingd.bundle/Contents/MacOS/screensharingd
+        fi
+        /bin/wait4path /nix/store && exec ${guard} enforce ${rules}
+      '' ];
       RunAtLoad = true;
       StartInterval = 60;
     };

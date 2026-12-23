@@ -27,7 +27,7 @@ launchctl print "system/$job" | grep -E 'last exit code = 0$' >/dev/null || die 
 alf=/usr/libexec/ApplicationFirewall/socketfilterfw
 "$alf" --getglobalstate | grep -qi 'firewall is enabled' || die "Application firewall unavailable"
 "$alf" --getappblocked /System/Library/CoreServices/RemoteManagement/screensharingd.bundle/Contents/MacOS/screensharingd |
-    grep -i 'is blocked' >/dev/null || die "Screen Sharing restriction missing"
+    grep -i 'is permitted' >/dev/null || die "Screen Sharing blocked by application firewall"
 [[ ! -e /Library/Preferences/com.apple.VNCSettings.txt ]] || die "Review legacy VNC password"
 sockets=$(netstat -an -p tcp)
 if grep -E '[.]22[[:space:]].*LISTEN' <<< "$sockets" >/dev/null; then die "Direct SSH listener detected"; fi

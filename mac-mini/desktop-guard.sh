@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nix supplies peerRules, cli and json from immutable store paths.
+# Nix supplies checkMembers, peerRules, cli and json from immutable store paths.
 # shellcheck disable=SC2154
 # Called as root by launchd. Never flush the main ruleset or toggle PF globally.
 set -euo pipefail
@@ -25,7 +25,13 @@ sync_rules() {
     fi
     [[ $current == "$wanted" ]]
 }
-blocked() { "$alf" --getappblocked "$server" | grep -i 'is blocked' >/dev/null; }
+permitted() { "$alf" --getappblocked "$server" | grep -i 'is permitted' >/dev/null; }
+block_server() {
+    if ! "$alf" --getappblocked "$server" | grep -i 'is blocked' >/dev/null; then
+        "$alf" --add "$server" || true
+        "$alf" --blockapp "$server"
+    fi
+}
 ts() { "$cli" --socket=/var/run/tailscaled.socket "$@"; }
 # Serve obscures the viewer address needed by Apple's UDP streams. Remove only
 # our former TCP proxy. Leave deployment HTTPS and all other routes intact.
@@ -62,27 +68,26 @@ known_listeners() {
 }
 
 mode=$1
+# The socket firewall makes a second decision after PF. On any failed
+# enforcement, reinstate its independent block. Checks never change policy.
+if [[ $mode == enforce ]]; then trap block_server EXIT; fi
 deny=$(cat "$2")
 pf -sr | grep -F 'anchor "com.apple/*"' >/dev/null || die "Missing macOS PF anchor"
 if [[ $mode == enforce ]]; then
     # Install the deny rules before waiting on Tailscale at startup.
     if [[ ! -s $token ]] || ! enabled; then
+        block_server
         sync_rules "$deny" || die "Cannot install default desktop restrictions"
         result=$(/sbin/pfctl -E 2>&1)
         value=$(printf '%s\n' "$result" | awk '/Token *:/ {print $NF}')
         [[ $value =~ ^[0-9]+$ ]] || die "No PF reference returned"
         printf '%s\n' "$value" > "$token"
     fi
-    if ! blocked; then
-        "$alf" --add "$server"
-        "$alf" --blockapp "$server"
-    fi
 fi
 enabled || die "Screen Sharing packet filter unavailable"
 "$alf" --getglobalstate | grep -qi 'firewall is enabled' || die "Application firewall disabled"
-blocked || die "Screen Sharing firewall rule unavailable"
 # Reject an unrelated service on Apple's port or legacy VNC authentication.
-if [[ -e /Library/Preferences/com.apple.VNCSettings.txt ]] || ! known_listeners; then
+if [[ -e /Library/Preferences/com.apple.VNCSettings.txt ]] || ! known_listeners || ! checkMembers; then
     sync_rules "$deny" || die "Check desktop packet filter"
     die "Review Screen Sharing service and authentication"
 fi
@@ -90,4 +95,13 @@ if ! allow=$(peerRules) || [[ -z $allow ]] || ! sync_rules "$allow"$'\n'"$deny";
     sync_rules "$deny" || die "Check desktop packet filter"
     die "No verified private desktop path"
 fi
-if [[ $mode == enforce ]]; then migrate; fi
+if [[ $mode == enforce ]]; then
+    migrate
+    if ! permitted; then
+        enabled || die "Packet filter disabled"
+        sync_rules "$allow"$'\n'"$deny" || die "Desktop restrictions changed"
+        "$alf" --unblockapp "$server"
+    fi
+fi
+permitted || die "Screen Sharing blocked by application firewall"
+trap - EXIT
