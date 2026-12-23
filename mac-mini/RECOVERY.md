@@ -190,10 +190,12 @@ the only working remote path.
 ### Chrome for Codex
 
 1. After activation, open Google Chrome on the mini and finish any macOS
-   prompts. Use the local profile without a Google account or sync. Home
-   Manager supplies [initial preferences](https://support.google.com/chrome/a/answer/187948)
-   for new installations only. It leaves existing profiles, passwords and
-   history alone. Keep the primary profile on this dedicated Mac for Codex.
+   prompts. Use the local profile without a Google account or sync. Nix
+   supplies [initial preferences](https://support.google.com/chrome/a/answer/187948)
+   in `/Library/Google/Google Chrome Initial Preferences` for each new
+   Chrome setup on this Mac. Existing profiles stay untouched. Confirm
+   the browser is signed out in Chrome since automated checks only read
+   the seed. Keep the primary profile on this dedicated Mac for Codex.
 2. As the primary user, run `mac-mini-browser set-default` and confirm the
    macOS browser choice if asked. Alternatively choose Google Chrome in
    System Settings → Desktop & Dock → Default web browser. Both HTTP and

@@ -17,21 +17,5 @@
     wget
   ];
 
-  # Seed a fresh local browser profile once. Chrome owns the live profile.
-  home.file."Library/Application Support/Google/Chrome/Google Chrome Initial Preferences".text =
-    builtins.toJSON {
-      profile.name = "Codex";
-      signin = {
-        allowed = false;
-        allowed_on_next_startup = false;
-      };
-      distribution = {
-        import_bookmarks = false;
-        import_history = false;
-        import_saved_passwords = false;
-        import_search_engine = false;
-      };
-    };
-
   programs.home-manager.enable = true;
 }

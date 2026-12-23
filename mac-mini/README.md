@@ -66,7 +66,7 @@ tracking. The rest of the deployment is independent of this step.
   settings are changed. See [REMOTE-ACCESS.md](REMOTE-ACCESS.md) for the
   explicit SSH and desktop setup, direct-port restrictions, GUI app
   launch and pre-login acceptance tests.
-- Google Chrome Stable via Homebrew. Home Manager seeds a local Codex
+- Google Chrome Stable via Homebrew. Nix seeds a local Codex
   profile on first launch. [Finish browser setup](RECOVERY.md#chrome-for-codex)
   once per account. Chrome and ChatGPT update independently. The nightly
   check verifies Google Updater and looks for a pending Chrome relaunch.

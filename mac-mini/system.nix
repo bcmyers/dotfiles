@@ -1,5 +1,20 @@
 { pkgs, username, ... }:
 let
+  # Chrome reads this at first launch. No deployment process needs access
+  # to a user's protected Chrome directory or existing profile.
+  chromeInitial = pkgs.writeText "chrome-initial-preferences.json" (builtins.toJSON {
+    profile.name = "Codex";
+    signin = {
+      allowed = false;
+      allowed_on_next_startup = false;
+    };
+    distribution = {
+      import_bookmarks = false;
+      import_history = false;
+      import_saved_passwords = false;
+      import_search_engine = false;
+    };
+  });
   browser = pkgs.writeShellScriptBin "mac-mini-browser" (''
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin
     account=${pkgs.lib.escapeShellArg username}
@@ -66,6 +81,20 @@ in
       };
     };
   };
+
+  # Keep the seed separate from live browser data and app updates.
+  system.activationScripts.postActivation.text = pkgs.lib.mkBefore ''
+    (
+      dir=/Library/Google
+      target="$dir/Google Chrome Initial Preferences"
+      if [[ ! -e "$dir" ]]; then /usr/bin/install -d -o root -g wheel -m 0755 "$dir"; fi
+      [[ ! -L "$dir" && "$(/usr/bin/stat -f %u "$dir")" = 0 &&
+         ! -L "$target" && ( ! -e "$target" || -f "$target" ) ]] ||
+        { echo "Review Chrome initial preferences location" >&2; exit 1; }
+      /usr/bin/install -C -o root -g wheel -m 0644 ${chromeInitial} "$target"
+      /usr/bin/cmp -s ${chromeInitial} "$target"
+    )
+  '';
 
   # Google Updater installs releases. Chrome can relaunch with no open
   # windows. Audit updater registration and pending relaunches overnight.

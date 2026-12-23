@@ -131,7 +131,7 @@ fi
     && pass "Application firewall enabled" || fail "Firewall status not verified"
 
 if mac-mini-browser check; then
-    pass "Chrome handles HTTP and HTTPS with a local profile and Google Updater"
+    pass "Chrome HTTP/HTTPS handlers, first-run settings and Google Updater"
 else
     fail "Check Chrome setup with mac-mini-browser check"
 fi

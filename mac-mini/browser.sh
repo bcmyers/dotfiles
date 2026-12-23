@@ -39,21 +39,16 @@ updates() {
 case $1 in
     set-default)
         [[ $(stat -f %Su /dev/console) == "$account" ]] || die "Sign in on the mini first"
-        codesign --verify --strict -R='anchor apple generic and identifier "com.google.Chrome" and certificate leaf[subject.OU] = "EQHXZ8M8AV"' "$app"
+        codesign --verify -R='anchor apple generic and identifier "com.google.Chrome" and certificate leaf[subject.OU] = "EQHXZ8M8AV"' "$app"
+        /usr/sbin/spctl --assess --type execute "$app"
         exec /usr/bin/swift "$handlers" set-default ;;
     updates) updates ;;
     check)
         /usr/bin/swift "$handlers" check || die "Run mac-mini-browser set-default in the desktop session"
-        data="$HOME/Library/Application Support/Google/Chrome"
-        [[ -f "$data/Default/Preferences" && -f "$data/Local State" ]] ||
-            die "Open Chrome once to create the local profile"
-        # Never print account or profile data. The initial preferences are
-        # seeds, so check the profile Chrome actually created.
-        "$json" -e '.profile.info_cache.Default |
-            type == "object" and (.is_consented_primary_account != true) and
-            ((.user_name // "") == "") and ((.gaia_id // "") == "")' "$data/Local State" >/dev/null ||
-            die "Check the Chrome profile is local and signed out"
-        "$json" -e '.sync.requested != true' "$data/Default/Preferences" >/dev/null ||
-            die "Check Chrome sign-in and sync for the local profile"
+        # Read only the machine-wide seed. A live Chrome profile is private.
+        "$json" -e '.profile.name == "Codex" and .signin.allowed == false and
+                    .signin.allowed_on_next_startup == false' \
+            "/Library/Google/Google Chrome Initial Preferences" >/dev/null ||
+            die "Check Chrome first-run settings"
         updates ;;
 esac
