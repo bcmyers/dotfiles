@@ -32,31 +32,16 @@ preference or restore application data.
 
 ## Keep Desktop and Documents local
 
-Nix generates `/etc/mac-mini/local-folders.mobileconfig`. Activation only
-places the file. Install it once in the primary user's GUI session on a
-fresh Mac, and reinstall if the profile changes. Routine rebuilds leave the
-installed profile alone.
+Run `mac-mini-verify --icloud` as the primary user without sudo. It reads
+folder metadata and checks whether Desktop or Documents points to iCloud
+Drive. It exits nonzero if either folder is synced or cannot be verified.
+The full readiness check also reports the result. Neither check changes
+settings or reads the contents of the folders.
 
-1. Let iCloud finish uploading and check that important files are backed up.
-   Apple manages both folders together. Existing files stay in iCloud Drive
-   when sync is turned off. The new local folders can be empty.
-2. In Terminal on the mini, run `open /etc/mac-mini/local-folders.mobileconfig`.
-3. Go to System Settings → General → Device Management → Downloaded.
-   Double-click **Mac mini – Local Desktop and Documents**. The locally
-   generated profile is unsigned. Review the single restriction that disables
-   Desktop and Documents sync, then install it for this user. Leave the main
-   iCloud Drive switch on.
-4. Run `mac-mini-verify --icloud` as the same user without sudo. It checks
-   the installed profile, the active restriction and both folders. Copy any
-   files you want locally from iCloud Drive. Moving or deleting originals
-   can affect other devices.
-
-To remove the restriction, remove the profile in Device Management and
-review the Desktop and Documents switch under iCloud → Drive. Switching
-Nix generations alone does not remove an installed profile.
-
-See Apple's [profile installation guide](https://support.apple.com/guide/mac-help/configuration-profiles-standardize-settings-mh35561/mac)
-and [folder sync guide](https://support.apple.com/en-us/126628).
+To keep both folders local, turn off **Desktop & Documents Folders** under
+System Settings → Apple Account → iCloud → Drive. Let uploads finish first.
+Existing files stay in iCloud Drive. Copy any files you want in the new local
+folders. See [Apple’s folder sync guide](https://support.apple.com/en-us/126628).
 
 ## What the configuration manages
 
