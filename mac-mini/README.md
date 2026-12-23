@@ -32,9 +32,17 @@ preference or restore application data.
 
 ## What the configuration manages
 
-[desktop.nix](desktop.nix) hides desktop widgets and sets the primary user's
-Dock layout. Activation replaces pinned apps and clears file and folder
-shortcuts. Edit the module to keep changes across deployments.
+[desktop.nix](desktop.nix) manages the primary user's desktop, Dock, Finder,
+input, screen saver and other preferences. Activation replaces pinned apps
+and clears Dock file and folder shortcuts. The wallpaper applies at GUI login.
+
+After deployment, run `mac-mini-accessibility` as the primary user without
+sudo to apply the five Accessibility choices. macOS can refuse writes to
+`com.apple.universalaccess` from the deployment service. The separate command
+reports each failed write and exits nonzero if any fail. If blocked, use
+System Settings → Accessibility to enable Reduce Motion and Reduce Transparency,
+keep the pointer at normal size, and disable scroll-to-zoom and zoom focus
+tracking. The rest of the deployment is independent of this step.
 
 - macOS application firewall enabled and Homebrew available in interactive Zsh.
 - Pinned Nixpkgs, Home Manager and nix-darwin; developer tools, power settings

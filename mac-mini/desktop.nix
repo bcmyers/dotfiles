@@ -13,6 +13,31 @@ let
     MouseTwoFingerDoubleTapGesture = 0; # Mission Control off
   };
 
+  # macOS can deny writes to this domain from the deployment service.
+  # Run separately as the primary user so a denial cannot abort activation.
+  accessibility = pkgs.writeShellScriptBin "mac-mini-accessibility" ''
+    set -eu
+    if [[ $(/usr/bin/id -un) != ${lib.escapeShellArg username} ]]; then
+      echo "Run as the mini's primary user without sudo." >&2
+      exit 1
+    fi
+
+    status=0
+    set_preference() {
+      if ! /usr/bin/defaults write com.apple.universalaccess "$@"; then
+        echo "Could not write Accessibility preference $1" >&2
+        status=1
+      fi
+    }
+
+    set_preference reduceMotion -bool true
+    set_preference reduceTransparency -bool true
+    set_preference mouseDriverCursorSize -float 1.0
+    set_preference closeViewScrollWheelToggle -bool false
+    set_preference closeViewZoomFollowsFocus -bool false
+    exit "$status"
+  '';
+
   wallpaper = pkgs.runCommand "mac-mini-charcoal.png" { } ''
     ${pkgs.imagemagick}/bin/magick -size 128x128 'xc:#1E1E1E' -strip "PNG24:$out"
   '';
@@ -43,6 +68,8 @@ let
   '';
 in
 {
+  environment.systemPackages = [ accessibility ];
+
   launchd.user.agents.mac-mini-wallpaper.serviceConfig = {
     Label = "org.nixos.mac-mini-wallpaper";
     ProgramArguments = [
@@ -212,14 +239,6 @@ in
       TrackpadFourFingerHorizSwipeGesture = 0;
       TrackpadThreeFingerVertSwipeGesture = 2; # Mission Control and App Exposé
       TrackpadFourFingerVertSwipeGesture = 0;
-    };
-
-    universalaccess = {
-      reduceMotion = true;
-      reduceTransparency = true;
-      mouseDriverCursorSize = 1.0;
-      closeViewScrollWheelToggle = false;
-      closeViewZoomFollowsFocus = false;
     };
 
     screencapture = {
