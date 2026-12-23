@@ -187,13 +187,39 @@ resolver remains. For naming, device expiry, personal Tailscale SSH
 follow [the remote access runbook](REMOTE-ACCESS.md). Do not disconnect
 the only working remote path.
 
-### Applications
+### Chrome for Codex
 
-- [ ] Open installed Firefox and ChatGPT, confirm versions and sign in privately.
-  Connect this Mac to the authorized Codex/Colette environment. Approve only
-  required macOS privacy prompts in System Settings; never script around them.
-  Review browser profile and session restoration, extension approvals and
-  account MFA one by one. Re-authenticate rather than blindly copying cookies.
+1. After activation, open Google Chrome on the mini and finish any macOS
+   prompts. Use the local profile without a Google account or sync. Home
+   Manager supplies [initial preferences](https://support.google.com/chrome/a/answer/187948)
+   for new installations only. It leaves existing profiles, passwords and
+   history alone. Keep the primary profile on this dedicated Mac for Codex.
+2. As the primary user, run `mac-mini-browser set-default` and confirm the
+   macOS browser choice if asked. Alternatively choose Google Chrome in
+   System Settings → Desktop & Dock → Default web browser. Both HTTP and
+   HTTPS must open in Chrome. This consent stays outside system activation.
+3. Open About Google Chrome and wait for the updater to finish registering.
+   Run `mac-mini-browser check`. The nightly user agent checks the updater
+   and the installed and running versions at 03:15 when signed in.
+   [Google Updater](https://support.google.com/chrome/answer/95414) downloads
+   releases independently of Nix. Chrome can apply pending security updates
+   [with all windows closed](https://chromeenterprise.google/policies/update-on-zero-window-enabled/).
+   If `mac-mini-browser updates` reports a pending relaunch, finish active work
+   and relaunch Chrome. The agent never closes tabs or forces a quit.
+4. When migrating from the old manifest, confirm the checks pass and quit
+   Firefox. If `brew list --cask --versions firefox` shows the old cask, run
+   `HOMEBREW_NO_AUTOREMOVE=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 /opt/homebrew/bin/brew uninstall --cask firefox`.
+   Leave the Firefox profile intact. Avoid `--zap` and general cleanup.
+5. On the mini, open ChatGPT → Settings → Computer Use → Google Chrome.
+   Install the required plugin if prompted, then select Install and review
+   the ChatGPT extension permissions in Chrome. Return to Computer Use and
+   confirm it shows Manage. In a new Codex chat on this host, try
+   `@Chrome open https://example.com and tell me the page title`. See
+   [OpenAI's browser extension guide](https://learn.chatgpt.com/docs/chrome-extension).
+   Review site permissions individually. Keep personal sign-ins out of Nix.
+
+### Other applications
+
 - [ ] Sign into Apple Messages and other desired apps only when needed; decide
   their separate data export/recovery plan. Verify session requirements (locked
   vs logged out). Install Xcode and relevant SDKs from Apple when needed; accept

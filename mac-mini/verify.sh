@@ -130,9 +130,18 @@ fi
 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qi 'Firewall is enabled' \
     && pass "Application firewall enabled" || fail "Firewall status not verified"
 
-for app in Firefox ChatGPT; do
-    [[ -d "/Applications/$app.app" ]] && pass "$app installed" || fail "$app not installed"
-done
+if mac-mini-browser check; then
+    pass "Chrome handles HTTP and HTTPS with a local profile and Google Updater"
+else
+    fail "Check Chrome setup with mac-mini-browser check"
+fi
+if launchctl print "gui/$(id -u)/org.nixos.mac-mini-chrome-updates" >/dev/null 2>&1; then
+    pass "Nightly Chrome update check loaded"
+else
+    fail "Nightly Chrome check unavailable in this login session"
+fi
+
+if [[ -d /Applications/ChatGPT.app ]]; then pass "ChatGPT installed"; else fail "ChatGPT not installed"; fi
 
 if command -v mac-mini-backup >/dev/null 2>&1 && mac-mini-backup status >/dev/null 2>&1; then
     pass "Local scheduled backup succeeded within 36 hours"

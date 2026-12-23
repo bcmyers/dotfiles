@@ -44,7 +44,7 @@ if Path("/sbin/pfctl").exists():
 PY
 bash -n sharing-members.sh
 bash -n admin-root.sh
-for script in bootstrap.sh verify.sh backup.sh access.sh enable-remote.sh remote-status.sh verify-admin.sh; do
+for script in bootstrap.sh verify.sh browser.sh backup.sh access.sh enable-remote.sh remote-status.sh verify-admin.sh; do
     bash -n "$script"
     bash "$script" --help >/dev/null
 done
@@ -147,6 +147,29 @@ listeners=$'p1\nclaunchd\np123\nc.tailscaled-wrapped\np888\ncscreensharingd'
 allowed_sockets 123 <<< "$listeners"
 expect_failure allowed_sockets 999 <<< "$listeners"
 expect_failure allowed_sockets 123 <<< "$listeners"$'\np999\ncother'
+# Only exercise the read-only update path with synthetic launchd and lsof data.
+expect_failure bash browser.sh unknown
+expect_failure bash browser.sh set-default extra
+chrome_test() (
+    export account=testuser
+    plutil() {
+        case $2 in
+            CFBundleIdentifier) echo com.google.Chrome ;;
+            CFBundleShortVersionString) echo 150.0.1.2 ;;
+            *) exit 2 ;;
+        esac
+    }
+    launchctl() { echo "${MOCK_UPDATER:-com.google.GoogleUpdater.wake}"; }
+    pgrep() { [[ $1 == -U && $4 == 'Google Chrome' ]] && echo 123; }
+    lsof() {
+        echo "n/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/$MOCK_RUNNING/Google Chrome Framework"
+    }
+    export -f plutil launchctl pgrep lsof
+    bash browser.sh updates
+)
+MOCK_RUNNING=150.0.1.2 chrome_test >/dev/null
+MOCK_RUNNING=149.0.1.0 expect_failure chrome_test
+MOCK_RUNNING=150.0.1.2 MOCK_UPDATER=unrelated expect_failure chrome_test
 expect_failure bash enable-remote.sh --approved bad.name
 expect_failure bash enable-remote.sh --unapproved test
 expect_failure bash access.sh name "bad.name"

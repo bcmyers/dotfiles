@@ -1,5 +1,11 @@
 { pkgs, username, ... }:
 let
+  browser = pkgs.writeShellScriptBin "mac-mini-browser" (''
+    export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    account=${pkgs.lib.escapeShellArg username}
+    handlers=${./browser-default.swift}
+    json=${pkgs.jq}/bin/jq
+  '' + builtins.readFile ./browser.sh);
   verify = pkgs.writeShellScriptBin "mac-mini-verify" (builtins.readFile ./verify.sh);
   backup = pkgs.writeShellScriptBin "mac-mini-backup" (builtins.readFile ./backup.sh);
 in
@@ -30,6 +36,7 @@ in
     curl
     jq
     restic
+    browser
     verify
     backup
   ];
@@ -48,12 +55,25 @@ in
     enableZshIntegration = true;
     enable = true;
     # ChatGPT is the signed-in provisioning channel already present at first boot.
-    casks = [ "firefox" ];
+    casks = [ "google-chrome" ];
     onActivation = {
       autoUpdate = false;
       upgrade = false;
       cleanup = "none";
+      extraEnv = {
+        HOMEBREW_NO_INSTALL_CLEANUP = "1";
+        HOMEBREW_NO_AUTOREMOVE = "1";
+      };
     };
+  };
+
+  # Google Updater installs releases. Chrome can relaunch with no open
+  # windows. Audit updater registration and pending relaunches overnight.
+  launchd.user.agents.mac-mini-chrome-updates.serviceConfig = {
+    Label = "org.nixos.mac-mini-chrome-updates";
+    ProgramArguments = [ "${browser}/bin/mac-mini-browser" "updates" ];
+    StartCalendarInterval = { Hour = 3; Minute = 15; };
+    LimitLoadToSessionType = "Aqua";
   };
 
   # Scheduled while the dedicated account is logged in. The wrapper is inert

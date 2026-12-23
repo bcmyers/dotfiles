@@ -93,6 +93,13 @@ plist="$out/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
    $(plutil -extract RunAtLoad raw -o - "$plist") == true &&
    $(plutil -extract KeepAlive raw -o - "$plist") == true ]] ||
     die "Missing or invalid system Tailscale LaunchDaemon in build"
+browser="$out/user/Library/LaunchAgents/org.nixos.mac-mini-chrome-updates.plist"
+[[ -x "$out/sw/bin/mac-mini-browser" &&
+   $(plutil -extract ProgramArguments.1 raw -o - "$browser") == updates &&
+   $(plutil -extract StartCalendarInterval.Hour raw -o - "$browser") == 3 &&
+   $(plutil -extract StartCalendarInterval.Minute raw -o - "$browser") == 15 ]] ||
+    die "Missing Chrome update check"
+"$out/sw/bin/mac-mini-browser" --help >/dev/null
 guard="$out/Library/LaunchDaemons/org.nixos.mac-mini-desktop-guard.plist"
 [[ -x "$out/sw/bin/mac-mini-access" &&
    $(plutil -extract Label raw -o - "$guard") == org.nixos.mac-mini-desktop-guard &&

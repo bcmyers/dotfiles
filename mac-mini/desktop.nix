@@ -308,7 +308,7 @@ in
     dock = {
       persistent-apps = [
         "/Applications/ChatGPT.app"
-        "/Applications/Firefox.app"
+        "/Applications/Google Chrome.app"
         "/System/Applications/Utilities/Terminal.app"
         "/System/Applications/System Settings.app"
       ];
