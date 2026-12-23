@@ -32,6 +32,10 @@ preference or restore application data.
 
 ## What the configuration manages
 
+[desktop.nix](desktop.nix) hides desktop widgets and sets the primary user's
+Dock layout. Activation replaces pinned apps and clears file and folder
+shortcuts. Edit the module to keep changes across deployments.
+
 - macOS application firewall enabled and Homebrew available in interactive Zsh.
 - Pinned Nixpkgs, Home Manager and nix-darwin; developer tools, power settings
   and the `mac-mini-verify` / `mac-mini-backup` commands.
