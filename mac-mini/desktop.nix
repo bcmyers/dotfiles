@@ -91,12 +91,18 @@ in
     swapRightCommandAndRightOption = false;
   };
 
-  # The screen saver timer is per host. Write only idleTime to preserve
-  # the user's selected screen saver and its options.
   system.activationScripts.userDefaults.text = lib.mkAfter ''
-    launchctl asuser "$(id -u -- ${lib.escapeShellArg username})" \
-      sudo --user=${lib.escapeShellArg username} -- \
-      /usr/bin/defaults -currentHost write com.apple.screensaver idleTime -int 300
+    /bin/launchctl asuser "$(/usr/bin/id -u -- ${lib.escapeShellArg username})" \
+      /usr/bin/sudo --user=${lib.escapeShellArg username} -- /bin/sh -ec '
+        # Default icons and widgets require an absent key. A null Nix option
+        # stops future writes but leaves any previous override in place.
+        if /usr/bin/defaults read -g AppleIconAppearanceTheme >/dev/null 2>&1; then
+          /usr/bin/defaults delete -g AppleIconAppearanceTheme
+        fi
+
+        # Change only the per-host timer, preserving the chosen screen saver.
+        /usr/bin/defaults -currentHost write com.apple.screensaver idleTime -int 300
+      '
   '';
 
   system.defaults = {
@@ -134,7 +140,7 @@ in
       AppleInterfaceStyleSwitchesAutomatically = false;
       _HIHideMenuBar = false;
       NSMenuEnableActionImages = true;
-      AppleIconAppearanceTheme = "RegularAutomatic";
+      AppleIconAppearanceTheme = null; # Default icons and widgets, even in Dark Mode
       AppleReduceDesktopTinting = true;
       NSTableViewDefaultSizeMode = 2; # Medium sidebar icons
       AppleShowScrollBars = "Always";
