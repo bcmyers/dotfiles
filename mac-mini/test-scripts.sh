@@ -6,6 +6,42 @@ cd "$(dirname "$0")"
 bash -n first-boot.sh
 bash -n check-volume.sh
 bash -n desktop-guard.sh
+python3 -IB - <<'PY'
+import runpy
+from pathlib import Path
+import subprocess
+
+rules = runpy.run_path("desktop-peers.py")["rules"]
+me = dict(UserID=1, Online=True, TailscaleIPs=["100.64.0.1", "fd7a:115c:a1e0::1"])
+peer = dict(UserID=1, TailscaleIPs=["100.64.0.2", "fd7a:115c:a1e0::2"])
+net = dict(BackendState="Running", Self=me, Peer={"peer": peer})
+interfaces = "utun0: flags=\n\tinet 100.64.0.1 --> 100.64.0.1\n\tinet6 fd7a:115c:a1e0::1 prefixlen 48"
+expected = rules(net, interfaces)
+assert len(expected) == 4
+for line in expected:
+    assert line.startswith("pass in quick on utun0 ") and " no state " in line
+    assert ("proto tcp" in line and "port 5900 " in line or
+            "proto udp" in line and "port 5900:5902 " in line)
+    assert ("from 100.64.0.2 to 100.64.0.1 " in line or
+            "from fd7a:115c:a1e0::2 to fd7a:115c:a1e0::1 " in line)
+for change in (dict(UserID=2), dict(Tags=["tag:other"]), dict(Expired=True), dict(ShareeNode=True)):
+    assert not rules(dict(net, Peer={"peer": dict(peer, **change)}), interfaces)
+assert not rules(dict(net, BackendState="Stopped"), interfaces)
+assert not rules(dict(net, Self=dict(me, Tags=["tag:server"])), interfaces)
+assert not rules(net, interfaces.replace("utun0", "en0"))
+assert not rules(net, interfaces + "\n" + interfaces.replace("utun0", "utun7"))
+assert rules(net, interfaces.replace("utun0", "utun7"))[0].startswith("pass in quick on utun7 ")
+for value in ("192.168.2.2", "100.64.0.2/10", "fd7a:115c:a1e0::2%en0"):
+    try:
+        rules(dict(net, Peer={"peer": dict(peer, TailscaleIPs=[value])}), interfaces)
+    except ValueError:
+        continue
+    raise AssertionError("Accepted unexpected address")
+deny = Path("desktop.pf").read_text()
+assert "on ! lo0 proto udp from any to any port 5900:5902 " in deny
+if Path("/sbin/pfctl").exists():
+    subprocess.run(["/sbin/pfctl", "-qnf", "-"], input="\n".join(expected + [deny]), text=True, check=True)
+PY
 bash -n sharing-members.sh
 bash -n admin-root.sh
 for script in bootstrap.sh verify.sh backup.sh access.sh enable-remote.sh remote-status.sh verify-admin.sh; do
@@ -110,6 +146,35 @@ expect_failure bash access.sh name "bad.name"
 expect_failure bash access.sh ssh extra
 expect_failure bash access.sh guard # mocked laptop
 if command -v jq >/dev/null; then
+    # Exercise only the migration functions with a fake Serve backend.
+    sed -n '/^routes() /,/^}/p' desktop-guard.sh > "$tmp/migrate.sh"
+    # shellcheck disable=SC2034,SC2329 # Used by the sourced migration functions
+    try_migration() (
+        json=jq
+        die() { exit 1; }
+        ts() {
+            case "$*" in
+                "serve status --json") cat "$tmp/serve.json" ;;
+                "serve --yes --tcp=5900 off")
+                    jq 'del(.TCP["5900"])' "$tmp/serve.json" > "$tmp/after.json"
+                    mv "$tmp/after.json" "$tmp/serve.json"
+                    echo off >> "$tmp/changes" ;;
+                *) exit 2 ;;
+            esac
+        }
+        # shellcheck disable=SC1091
+        source "$tmp/migrate.sh"
+        migrate
+    )
+    echo '{"TCP":{"443":{"HTTPS":true},"5900":{"TCPForward":"127.0.0.1:5900"}},"Web":{"example:443":{}}}' > "$tmp/serve.json"
+    try_migration
+    try_migration
+    jq -e '. == {"TCP":{"443":{"HTTPS":true}},"Web":{"example:443":{}}}' "$tmp/serve.json" >/dev/null
+    echo '{"TCP":{"5900":{"TCPForward":"127.0.0.1:9999"}}}' > "$tmp/serve.json"
+    expect_failure try_migration
+    echo '{"AllowFunnel":{"example:443":true},"TCP":{"5900":{"TCPForward":"127.0.0.1:5900"}}}' > "$tmp/serve.json"
+    expect_failure try_migration
+    [[ $(cat "$tmp/changes") == off ]]
     cat > "$tmp/status.json" <<'EOF'
 {"Self":{"UserID":1,"TailscaleIPs":["192.0.2.1"]},"Peer":{"client":{"UserID":1,"TailscaleIPs":["192.0.2.2"]},"other":{"UserID":2,"TailscaleIPs":["192.0.2.3"]}}}
 EOF

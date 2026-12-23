@@ -1,7 +1,11 @@
 { pkgs, username, lib, ... }:
 let
   rules = pkgs.writeText "mac-mini-desktop.pf" (builtins.readFile ./desktop.pf);
-  guard = pkgs.writeShellScript "mac-mini-desktop-guard" (builtins.readFile ./desktop-guard.sh);
+  guard = pkgs.writeShellScript "mac-mini-desktop-guard" (''
+    cli=${pkgs.tailscale}/bin/tailscale
+    json=${pkgs.jq}/bin/jq
+    peerRules() { ${pkgs.python3}/bin/python3 -IB ${./desktop-peers.py} "$cli"; }
+  '' + builtins.readFile ./desktop-guard.sh);
   members = pkgs.writeShellScript "mac-mini-sharing-members" (builtins.readFile ./sharing-members.sh);
   policy = pkgs.writeText "mac-mini-ssh-policy.jq" (builtins.readFile ./ssh-policy.jq);
   access = pkgs.writeShellScriptBin "mac-mini-access" (''
@@ -30,8 +34,8 @@ in
     RunAtLoad = true;
     LimitLoadToSessionType = "Aqua";
   };
-  # Independent of GUI login. This job only blocks direct network access.
-  # Consent, enrollment and access policy remain explicit setup steps.
+  # Independent of GUI login. Refresh exact peer addresses and the tunnel interface.
+  # Keep the default deny rules even before Tailscale enrollment.
   launchd.daemons.mac-mini-desktop-guard = {
     command = "${guard} enforce ${rules}";
     serviceConfig = {

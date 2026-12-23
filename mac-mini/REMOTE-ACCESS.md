@@ -15,13 +15,26 @@ desktop login, assume it may require local assistance. The router, modem
 and mini must all regain power and network access.
 
 [Prepare and activate the pinned configuration](RECOVERY.md) locally.
-Inspect existing sharing services and PF rules first. This generation
-blocks direct inbound TCP 22 and TCP/UDP 5900 and 3283 on non-loopback
-interfaces, including the LAN. A system launchd job checks a dedicated
-child of the macOS PF anchor at load and every minute, holds one PF enable
-reference and blocks the Screen Sharing server in the application firewall.
-It does not replace the main ruleset. Activation can interrupt any existing
-desktop connections. Keep Remote Management and Remote Login off.
+Inspect existing sharing services and packet filter (PF) rules first.
+Keep Remote Management and Remote Login off. Keep a working Tailscale
+SSH session open during migration. Activation can interrupt Screen Sharing.
+
+1. The launchd guard updates a dedicated PF anchor at startup and every
+   minute. It keeps the application firewall enabled and its block on
+   `screensharingd` in place. PF blocks inbound TCP 22, TCP/UDP 3283,
+   TCP 5900 and UDP 5900–5902 outside loopback by default.
+2. For Screen Sharing only, PF allows TCP 5900 and UDP 5900–5902 through
+   the mini's verified Tailscale tunnel to its own Tailscale addresses.
+   The guard derives exact peer addresses from untagged, unexpired devices
+   belonging to the same owner, excluding shared nodes. If it cannot
+   verify the tunnel and peers, it installs only the default blocks.
+   Tailnet permissions still apply. LAN connections remain blocked.
+3. Once the rules are verified, the guard removes the old Tailscale Serve
+   TCP 5900 forward to `127.0.0.1:5900`. The proxy hid the viewer's address
+   from the mini's media streams. The guard stops for review if Funnel is
+   enabled or the route differs. It checks that other routes, including
+   the [iPhone approval service](DEPLOY.md) on HTTPS 443, stay unchanged.
+
 Activation narrows the standard Screen Sharing service access group from
 all administrators to the explicit primary account. Unexpected membership
 stops setup for review. This never changes who is a Mac administrator.
@@ -50,13 +63,12 @@ read -r label
 bash mac-mini/enable-remote.sh --approved "$label"
 ```
 
-The check inspects the daemon's current effective rules locally. It
-requires personal source devices and the expected account and root mappings.
-On a mismatch inspect the tailnet before proceeding. This is a preflight,
-not an ongoing replacement for access control. Changes in the admin
-console can change who can log in later. A reactivation does not re-enable
-access after manual revocation. The SSH and background Serve preferences
-persist in the enrolled daemon's state.
+The setup checks the effective SSH rules for personal source devices
+and the expected account and root mappings. Changes in the admin console
+can change who can log in later. SSH preferences persist in the enrolled
+daemon's state. After enrollment, allow up to a minute for the guard to
+refresh or run `mac-mini-admin restart-guard`. Review any policy mismatch
+before proceeding.
 
 4. Leave expiry unchanged. Check the mini's expiry in
    [Tailscale Machines](https://login.tailscale.com/admin/machines) and
@@ -106,8 +118,8 @@ ChatGPT launches only after the user signs in. No local password or deploy key i
 [admin helper](ADMIN.md) has four narrowly scoped sudo permissions.
 
 From the clean checkout on an already provisioned machine, set `rev` to
-the reviewed commit and `label` to the approved hostname. To check the
-selected generation and repeat an already authorized setup without prompts:
+the reviewed commit and `label` to the approved hostname. These commands check
+the selected generation and repeat an authorized setup without prompts.
 
 ```sh
 bash mac-mini/bootstrap.sh --ensure-approved "$label" "$rev" </dev/null &&
@@ -125,45 +137,59 @@ of assuming that a matching profile proves every activation step finished.
 
 ## Prove both recovery paths
 
-- From an authorized device on cellular or an outside network, first
-  check the mini appears online in Tailscale. Use its private address if
-  the short name fails. From a Tailscale CLI client use `tailscale ssh`
-  to verify host identity through Tailscale. For a separate SSH app,
-  verify its first host fingerprint independently. The macOS Remote
-  Login host keys are different from the Tailscale server keys.
-- Connect as the normal local user and run `id -un`, then separately
-  as root and run `id -u` (expect 0). Exit both. Native macOS privacy
-  protections still apply. An SSH shell cannot restore the desktop session.
-- Use a Mac's Screen Sharing app or an iPhone client with Mac account
-  authentication. Connect to the private name or address on TCP 5900
-  using standard screen sharing. Sign in as the local Mac user. The
-  Tailscale Serve TCP proxy dials 127.0.0.1:5900 on the Mac. A local
-  handshake alone cannot prove remote control or keyboard input works.
-- From a separate LAN device with Tailscale disconnected, verify direct
-  TCP 22 and 5900 on the mini's LAN addresses are closed or filtered.
-  Check both address families. A test from the mini to itself uses
-  loopback and cannot validate the LAN block. Disable sharing and
-  investigate immediately if the direct connection works.
-- With someone present and separate approval, test lock, logout and then
-  a restart. Stay at the login window. Repeat the private SSH, desktop and
-  negative LAN tests **before local login**. Verify that ChatGPT opens
-  after remote desktop login and the phone can resume the thread. A
-  launch agent requests the installed app in the GUI session only.
-- Test real power restoration separately with working backups and a safe
-  outage procedure. No service on the mini can recover a failed boot,
-  disconnected router, lost power or an expired Tailscale identity by itself.
+1. From an authorized device on cellular or an outside network, check the
+   mini appears online in Tailscale. Use its private address if the short
+   name fails. Use `tailscale ssh` to verify host identity. For a separate
+   SSH app, verify its first host fingerprint independently. The macOS
+   Remote Login host keys differ from the Tailscale server keys.
+2. Connect as the normal local user and run `id -un`, then separately as
+   root and run `id -u` (expect 0). Exit both. Native macOS privacy
+   protections still apply. An SSH shell cannot restore the desktop session.
+3. Connect to the mini's private name or address on TCP 5900 with Standard
+   Screen Sharing. Sign in as the primary Mac user and verify keyboard and
+   pointer input. A local handshake alone cannot prove remote access.
+4. Disconnect and reconnect from a supported Mac using **High Performance**
+   and **one virtual display**. [Apple requires UDP 5900–5902 in both directions](https://support.apple.com/guide/mac-help/screen-sharing-type-options-on-mac-mchl1883115d/27/mac/27).
+   Verify a responsive desktop and one virtual display. If media times out,
+   check that the mini sees the viewer's Tailscale address and review both
+   Macs' firewall and tailnet rules. Leave router ports closed.
+5. From a separate LAN device with Tailscale disconnected, verify direct
+   TCP 22 and 5900 on the mini's LAN addresses are closed or filtered.
+   Check both address families. Traffic from the mini to itself uses
+   loopback. Disable sharing and investigate if direct LAN access works.
+6. With someone present and separate approval, test lock, logout and then
+   a restart. Repeat SSH, Standard Screen Sharing and negative LAN tests
+   **before local login**. After remote login, verify that ChatGPT opens
+   and the phone can resume the thread.
+7. Test real power restoration separately with working backups and a safe
+   outage procedure. No service on the mini can recover a failed boot,
+   disconnected router, lost power or an expired Tailscale identity by itself.
+
+## Roll back to the previous Standard-only setup
+
+1. Keep Tailscale SSH available. [Restore the previous generation](README.md#repeatable-provisioning)
+   with the old guard. Run `mac-mini-admin restart-guard` and confirm
+   `sudo /run/current-system/sw/bin/mac-mini-access guard` succeeds.
+2. Inspect `sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket serve status`.
+   A rollback does not restore the removed forward. If TCP 5900 is absent
+   and Funnel is off, restore just the legacy route.
+
+   ```sh
+   sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket \
+     serve --bg --yes --tcp=5900 tcp://127.0.0.1:5900
+   ```
+
+3. Confirm the other Serve routes are unchanged. Run `mac-mini-admin check`,
+   test Standard Screen Sharing and confirm the paired phone's approval
+   page still opens. Never reset Serve to repair one route.
 
 ## Disable access from the local console
 
-Turn off Screen Sharing in System Settings first. Remove only this relay
-after checking it still points to the expected backend. Disable SSH with
-the following commands. Never disable the only working remote path while away.
+Turn off Screen Sharing in System Settings first. To disable Tailscale SSH,
+run the following locally. Never disable the only working remote path while away.
 
 ```sh
-ts=/run/current-system/sw/bin/tailscale
-sudo "$ts" --socket=/var/run/tailscaled.socket serve status
-sudo "$ts" --socket=/var/run/tailscaled.socket serve --tcp=5900 off
-sudo "$ts" --socket=/var/run/tailscaled.socket set --ssh=false
+sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket set --ssh=false
 ```
 
 A Nix rollback does not clear daemon preferences, macOS sharing consent,

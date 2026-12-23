@@ -1,4 +1,6 @@
 #!/bin/bash
+# Nix supplies peerRules, cli and json from immutable store paths.
+# shellcheck disable=SC2154
 # Called as root by launchd. Never flush the main ruleset or toggle PF globally.
 set -euo pipefail
 export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -11,25 +13,42 @@ die() { echo "$*" >&2; exit 1; }
 [[ $EUID == 0 && $# == 2 && ( $1 == check || $1 == enforce ) && -r $2 ]] || die "Expected root, check/enforce and rules"
 pf() { /sbin/pfctl "$@" 2>/dev/null; }
 enabled() { pf -s info | grep 'Status: Enabled' >/dev/null; }
-protected() {
-    local rules
-    rules=$(pf -a "$anchor" -sr) || return 1
-    [[ $(printf '%s\n' "$rules" | grep -c '^block drop in quick on ! lo0 ') == 5 ]] || return 1
-    for label in mini-rfb-tcp mini-rfb-udp mini-ard-tcp mini-ard-udp mini-ssh-tcp; do
-        [[ $rules == *"label \"$label\""* ]] || return 1
-    done
+# Compare all rules, including their order and addresses, using PF's own printer.
+sync_rules() {
+    local wanted current
+    wanted=$(pf -a "$anchor" -qnvf - <<< "$1") || return 1
+    [[ -n $wanted ]] || return 1
+    current=$(pf -a "$anchor" -sr) || return 1
+    if [[ $current != "$wanted" && $mode == enforce ]]; then
+        pf -a "$anchor" -f - <<< "$1" || return 1
+        current=$(pf -a "$anchor" -sr) || return 1
+    fi
+    [[ $current == "$wanted" ]]
 }
 blocked() { "$alf" --getappblocked "$server" | grep -i 'is blocked' >/dev/null; }
+ts() { "$cli" --socket=/var/run/tailscaled.socket "$@"; }
+# Serve obscures the viewer address needed by Apple's UDP streams. Remove only
+# our former TCP proxy. Leave deployment HTTPS and all other routes intact.
+routes() { ts serve status --json | "$json" -cS '(. // {}) | .TCP //= {}'; }
+migrate() {
+    local before expected
+    before=$(routes)
+    "$json" -e '(.AllowFunnel // {} | all(.[]; . != true))' <<< "$before" >/dev/null ||
+        die "Review Funnel settings"
+    if "$json" -e '.TCP["5900"] == null' <<< "$before" >/dev/null; then return; fi
+    expected=$("$json" -ecS 'select(.TCP["5900"] == {"TCPForward":"127.0.0.1:5900"}) |
+        del(.TCP["5900"])' <<< "$before") || die "Review unexpected Serve route on port 5900"
+    ts serve --yes --tcp=5900 off >/dev/null
+    [[ $(routes) == "$expected" ]] || die "Check remaining Serve routes"
+}
 
-# macOS evaluates direct children of this anchor in lexical order.
+mode=$1
+deny=$(cat "$2")
 pf -sr | grep -F 'anchor "com.apple/*"' >/dev/null || die "Missing macOS PF anchor"
-if [[ $1 == enforce ]]; then
-    if ! protected; then
-        pf -a "$anchor" -nf "$2"
-        pf -a "$anchor" -f "$2"
-    fi
-    # Keep our own enable reference across service reloads. /var/run resets at boot.
+if [[ $mode == enforce ]]; then
+    # Install the deny rules before waiting on Tailscale at startup.
     if [[ ! -s $token ]] || ! enabled; then
+        sync_rules "$deny" || die "Cannot install default desktop restrictions"
         result=$(/sbin/pfctl -E 2>&1)
         value=$(printf '%s\n' "$result" | awk '/Token *:/ {print $NF}')
         [[ $value =~ ^[0-9]+$ ]] || die "No PF reference returned"
@@ -40,6 +59,17 @@ if [[ $1 == enforce ]]; then
         "$alf" --blockapp "$server"
     fi
 fi
-if ! enabled || ! protected; then die "Screen Sharing packet filter unavailable"; fi
+enabled || die "Screen Sharing packet filter unavailable"
 "$alf" --getglobalstate | grep -qi 'firewall is enabled' || die "Application firewall disabled"
 blocked || die "Screen Sharing firewall rule unavailable"
+# Reject an unrelated service on Apple's port or legacy VNC authentication.
+if [[ -e /Library/Preferences/com.apple.VNCSettings.txt ]] ||
+    /usr/sbin/lsof -nP -iTCP:5900 -sTCP:LISTEN -F c | grep '^c' | grep -Ev '^c(launchd|screensharingd)$' >/dev/null; then
+    sync_rules "$deny" || die "Check desktop packet filter"
+    die "Review Screen Sharing service and authentication"
+fi
+if ! allow=$(peerRules) || [[ -z $allow ]] || ! sync_rules "$allow"$'\n'"$deny"; then
+    sync_rules "$deny" || die "Check desktop packet filter"
+    die "No verified private desktop path"
+fi
+if [[ $mode == enforce ]]; then migrate; fi

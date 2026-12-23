@@ -23,7 +23,7 @@ guard() { "$guardCmd" check "$rules"; }
 online() { ts status --json --peers=false | "$json" -e '.BackendState=="Running" and .Self.Online==true' >/dev/null; }
 desktop() {
     ts serve status --json | "$json" -e '
-        (.TCP["5900"].TCPForward == "127.0.0.1:5900") and
+        (.TCP["5900"] == null) and
         ((.AllowFunnel // {}) | all(.[]; . != true))' >/dev/null
 }
 if [[ $1 == policy ]]; then
@@ -32,7 +32,7 @@ if [[ $1 == policy ]]; then
     exit 0
 fi
 [[ $EUID == 0 ]] || die "Use sudo for this operation"
-if [[ $1 == guard ]]; then guard; echo "Direct desktop ports protected"; exit 0; fi
+if [[ $1 == guard ]]; then guard; echo "Desktop ports restricted to personal Tailscale peers"; exit 0; fi
 online || die "Enroll Tailscale first"
 case $1 in
     name)
@@ -49,16 +49,8 @@ case $1 in
         guard
         "$membersCmd" check "$account" "$json"
         [[ ! -e /Library/Preferences/com.apple.VNCSettings.txt ]] || die "Review legacy VNC authentication"
-        if ! desktop; then
-            if /usr/sbin/lsof -nP -iTCP:5900 -sTCP:LISTEN -F c | grep '^c' | grep -Ev '^c(launchd|screensharingd)$' >/dev/null; then
-                die "Unexpected local Screen Sharing listener"
-            fi
-            ts serve status --json | "$json" -e '(. // {}) == {}' >/dev/null ||
-                die "Review existing Serve or Funnel configuration"
-            ts serve --bg --yes --tcp=5900 tcp://127.0.0.1:5900 >/dev/null
-            desktop || die "Unexpected Serve configuration"
-        fi
-        echo "Private relay configured. Finish Apple Screen Sharing consent in Settings."
+        desktop || die "Check the desktop guard and Serve configuration"
+        echo "Private desktop rules verified. Finish Apple Screen Sharing consent in Settings."
         ;;
     ssh)
         policy || die "SSH policy differs from the approved personal-device model"
@@ -94,8 +86,8 @@ case $1 in
         }
         test_one "Hostnames match MagicDNS" name_ready
         test_one "Tailscale SSH and personal-device policy for root and local account" ssh_ready
-        test_one "Direct desktop ports protected" guard
-        test_one "Private desktop relay" desktop
+        test_one "Desktop ports restricted to personal Tailscale peers" guard
+        test_one "No Screen Sharing proxy or Funnel" desktop
         test_one "Local Screen Sharing handshake" rfb
         test_one "Screen Sharing restricted to local account" "$membersCmd" check "$account" "$json"
         test_one "No direct SSH listener" no_direct_ssh

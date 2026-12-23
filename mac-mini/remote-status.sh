@@ -18,7 +18,7 @@ ts status --json --peers=false | jq -e --arg label "$1" '
 ts debug prefs | jq -e --arg label "$1" '
     .Hostname == $label and .RunSSH and (.ShieldsUp | not)' >/dev/null || die "Check SSH preferences"
 ts serve status --json | jq -e '
-    .TCP["5900"].TCPForward == "127.0.0.1:5900" and
+    .TCP["5900"] == null and
     ((.AllowFunnel // {}) | all(.[]; . != true))' >/dev/null || die "Review Serve configuration"
 job=org.nixos.mac-mini-desktop-guard
 cmp -s "/Library/LaunchDaemons/$job.plist" "/run/current-system/Library/LaunchDaemons/$job.plist" ||

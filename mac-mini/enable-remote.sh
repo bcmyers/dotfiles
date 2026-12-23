@@ -3,7 +3,7 @@
 set -euo pipefail
 if [[ ${1:-} == --help ]]; then
     echo 'Usage: enable-remote.sh --approved NEW_DNS_LABEL'
-    echo 'Names this Mac, enables Tailscale SSH including root and sets up the private desktop relay.'
+    echo 'Names this Mac, enables Tailscale SSH including root and checks private desktop access.'
     exit 0
 fi
 [[ $# == 2 && $1 == --approved && ${#2} -le 63 && $2 =~ ^[a-z]([a-z0-9-]*[a-z0-9])?$ ]] ||
@@ -22,5 +22,7 @@ fi
 if [[ -t 0 ]]; then /usr/bin/sudo -v; else /usr/bin/sudo -n -v; fi
 /usr/bin/sudo -n "$access" name "$2"
 /usr/bin/sudo -n "$access" ssh
-/usr/bin/sudo -n "$access" guard
+# Refresh immediately after enrollment instead of waiting for the next minute.
+# The fixed admin helper verifies the active system and installed job.
+/run/current-system/sw/bin/mac-mini-admin restart-guard
 /usr/bin/sudo -n "$access" desktop
