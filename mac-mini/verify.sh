@@ -4,10 +4,10 @@ set -uo pipefail
 export LC_ALL=C
 
 if [[ "${1:-}" == --help ]]; then
-    printf 'Usage: mac-mini-verify [--tailscale]\nCheck local readiness without changing settings.\n'
+    printf 'Usage: mac-mini-verify [--tailscale|--icloud]\nCheck local readiness without changing settings.\n'
     exit 0
 fi
-[[ $# -eq 0 || ( $# -eq 1 && $1 == --tailscale ) ]] || exit 2
+[[ $# -eq 0 || ( $# -eq 1 && ( $1 == --tailscale || $1 == --icloud ) ) ]] || exit 2
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
     printf 'Expected an Apple-silicon Mac.\n' >&2
     exit 1
@@ -23,6 +23,65 @@ if [[ "$model" != "Mac mini" ]]; then
     exit 1
 fi
 pass "Mac mini hardware"
+
+check_icloud() {
+    local state name dir cloud
+    if [[ $(id -u) == 0 ]]; then
+        fail "Check iCloud as the primary user without sudo"
+        return
+    fi
+    # Parse the user inventory in memory. Read the effective restriction
+    # independently and inspect folder metadata without enumerating files.
+    if ! state=$(profiles list -type configuration -output stdout-xml 2>/dev/null |
+        osascript -l JavaScript -e '
+        ObjC.import("Foundation");
+        const input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+        const plist = $.NSPropertyListSerialization.propertyListWithDataOptionsFormatError(input, 0, null, null);
+        const entries = ObjC.deepUnwrap(plist)[$.NSUserName().js] || [];
+        const installed = entries.some(p =>
+            (p.ProfileIdentifier || p.profileIdentifier) === "com.bcmyers.mac-mini.local-folders");
+        const policy = $.NSUserDefaults.alloc.initWithSuiteName("com.apple.applicationaccess");
+        const restricted = policy.objectForKey("allowCloudDesktopAndDocuments").js === false;
+        const fm = $.NSFileManager.defaultManager;
+        function local(name) {
+            const path = $.NSHomeDirectory().stringByAppendingPathComponent(name);
+            const url = $.NSURL.fileURLWithPath(path);
+            return !fm.isUbiquitousItemAtURL(url);
+        }
+        JSON.stringify({installed, restricted, Desktop: local("Desktop"), Documents: local("Documents")});
+        '); then
+        fail "Unable to inspect the user profile and iCloud folder state"
+        return
+    fi
+    if jq -e '.installed == true' <<< "$state" >/dev/null; then
+        pass "Local Desktop and Documents profile installed"
+    else
+        fail "Local folders profile missing. Open /etc/mac-mini/local-folders.mobileconfig on the mini"
+    fi
+    if jq -e '.restricted == true' <<< "$state" >/dev/null; then
+        pass "iCloud Desktop and Documents restriction effective"
+    else
+        fail "iCloud Desktop and Documents restriction not confirmed"
+    fi
+    for name in Desktop Documents; do
+        dir="$HOME/$name"
+        cloud="$HOME/Library/Mobile Documents/com~apple~CloudDocs/$name"
+        if [[ -d "$dir" && ! -L "$dir" && ! "$dir" -ef "$cloud" ]] &&
+            jq -e --arg name "$name" '.[$name] == true' <<< "$state" >/dev/null; then
+            pass "$name is local"
+        else
+            fail "$name is still in iCloud or its local status could not be verified"
+        fi
+    done
+}
+
+if [[ ${1:-} != --tailscale ]]; then
+    check_icloud
+    if [[ ${1:-} == --icloud ]]; then
+        [[ "$failures" -eq 0 ]] || exit 1
+        exit 0
+    fi
+fi
 
 if launchctl print system/com.tailscale.tailscaled 2>/dev/null |
     awk '$1 == "state" && $2 == "=" && $3 == "running" { ok=1 } END { exit !ok }'; then

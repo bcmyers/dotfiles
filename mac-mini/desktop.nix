@@ -70,6 +70,30 @@ in
 {
   environment.systemPackages = [ accessibility ];
 
+  # macOS requires interactive installation. Keep the identifiers stable so
+  # reinstalling the profile updates the same user-scoped restriction.
+  environment.etc."mac-mini/local-folders.mobileconfig".text =
+    lib.generators.toPlist { escape = true; }
+      {
+        PayloadType = "Configuration";
+        PayloadVersion = 1;
+        PayloadScope = "User";
+        PayloadIdentifier = "com.bcmyers.mac-mini.local-folders";
+        PayloadUUID = "B5614952-30F4-4608-88D3-CC4246207765";
+        PayloadDisplayName = "Mac mini – Local Desktop and Documents";
+        PayloadDescription = "Keep Desktop and Documents local to this account. Other iCloud Drive folders remain available.";
+        PayloadContent = [
+          {
+            PayloadType = "com.apple.applicationaccess";
+            PayloadVersion = 1;
+            PayloadIdentifier = "com.bcmyers.mac-mini.local-folders.restrictions";
+            PayloadUUID = "EADD59BD-6B9E-4385-8E0B-67E9EA38685F";
+            PayloadDisplayName = "Disable iCloud Desktop and Documents sync";
+            allowCloudDesktopAndDocuments = false;
+          }
+        ];
+      };
+
   launchd.user.agents.mac-mini-wallpaper.serviceConfig = {
     Label = "org.nixos.mac-mini-wallpaper";
     ProgramArguments = [

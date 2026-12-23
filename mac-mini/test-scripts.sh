@@ -79,6 +79,17 @@ cat > "$tmp/bin/launchctl" <<'EOF'
 [[ "$*" == "print system/com.tailscale.tailscaled" ]] || exit 1
 echo "state = ${MOCK_JOB:-running}"
 EOF
+cat > "$tmp/bin/profiles" <<'EOF'
+#!/bin/bash
+[[ "$*" == "list -type configuration -output stdout-xml" ]] || exit 1
+echo inventory
+exit "${MOCK_PROFILE_RC:-0}"
+EOF
+cat > "$tmp/bin/osascript" <<'EOF'
+#!/bin/bash
+[[ "$1 $2 $3" == "-l JavaScript -e" && $(cat) == inventory ]] || exit 1
+echo "$MOCK_ICLOUD"
+EOF
 cat > "$tmp/bin/tailscale" <<'EOF'
 #!/bin/bash
 [[ "$*" == "--socket=/var/run/tailscaled.socket status --json --peers=false" ]] || exit 1
@@ -146,6 +157,21 @@ expect_failure env MOCK_UID=0 MOCK_MODEL="Mac mini" bash bootstrap.sh --build
 expect_failure env MOCK_OS=Linux bash bootstrap.sh --build
 expect_failure bash verify.sh
 if command -v jq >/dev/null; then
+    (
+        export MOCK_MODEL="Mac mini"
+        export MOCK_ICLOUD='{"installed":true,"restricted":true,"Desktop":true,"Documents":true}'
+        mkdir "$HOME/Desktop" "$HOME/Documents"
+        bash verify.sh --icloud >/dev/null
+        expect_failure env MOCK_PROFILE_RC=1 bash verify.sh --icloud
+        expect_failure env MOCK_UID=0 bash verify.sh --icloud
+        for key in installed restricted Desktop Documents; do
+            expect_failure env MOCK_ICLOUD="$(jq -c --arg key "$key" '.[$key] = false' <<< "$MOCK_ICLOUD")" bash verify.sh --icloud
+        done
+        cloud="$HOME/Library/Mobile Documents/com~apple~CloudDocs"
+        mkdir -p "$cloud"
+        ln -s "$HOME/Desktop" "$cloud/Desktop"
+        expect_failure bash verify.sh --icloud
+    )
     MOCK_MODEL="Mac mini" bash verify.sh --tailscale >/dev/null
     expect_failure env MOCK_MODEL="Mac mini" MOCK_JOB=waiting bash verify.sh --tailscale
     expect_failure env MOCK_MODEL="Mac mini" MOCK_STATE=NeedsLogin bash verify.sh --tailscale
