@@ -88,6 +88,22 @@ out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#
 "$out/sw/bin/codex" app-server proxy --help >/dev/null ||
     die "The system Codex CLI must support the SSH app-server proxy"
 "$out/sw/bin/mac-mini-codex" --help >/dev/null
+# Validate the generated jobs without starting them or using local data.
+"$out/sw/bin/mac-mini-observe" --help >/dev/null
+for role in prometheus node loki tempo collector grafana sample; do
+    job="$out/Library/LaunchDaemons/org.nixos.mini-observe-$role.plist"
+    [[ $(plutil -extract UserName raw -o - "$job") == "$configured_user" &&
+       $(plutil -extract RunAtLoad raw -o - "$job") == true &&
+       $(plutil -extract ProgramArguments.2 raw -o - "$job") == *"/bin/mac-mini-observe run $role" ]] ||
+        die "Invalid observability job for $role"
+    if [[ $role == sample ]]; then
+        [[ $(plutil -extract StartInterval raw -o - "$job") == 30 ]] ||
+            die "Unexpected sampling interval"
+    else
+        [[ $(plutil -extract KeepAlive raw -o - "$job") == true ]] ||
+            die "Missing automatic restart for $role"
+    fi
+done
 watcher="$out/Library/LaunchDaemons/org.nixos.mac-mini-codex.plist"
 gui="$out/user/Library/LaunchAgents/org.nixos.mac-mini-chatgpt.plist"
 [[ $(plutil -extract UserName raw -o - "$watcher") == "$configured_user" &&

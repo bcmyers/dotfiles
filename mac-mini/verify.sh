@@ -111,6 +111,12 @@ else
     fail "Check mac-mini-codex and CODEX.md"
 fi
 
+if /run/current-system/sw/bin/mac-mini-observe check; then
+    pass "Observability services and recent metrics"
+else
+    fail "Check mac-mini-observe and OBSERVABILITY.md"
+fi
+
 power=$(pmset -g custom 2>/dev/null) || power=
 setting_is() {
     printf '%s\n' "$power" | awk -v key="$1" -v expected="$2" '
