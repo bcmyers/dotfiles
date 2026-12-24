@@ -19,7 +19,7 @@ model=$(system_profiler SPHardwareDataType -json | plutil -extract SPHardwareDat
 [[ $model == "Mac mini" ]] || die "Expected Mac mini"
 
 cache="$HOME/Library/Caches/mac-mini-bootstrap"
-mkdir -p -m 700 "$cache"
+(umask 077; mkdir -p "$cache")
 download() {
     local file="$cache/$1" url="$2" sha="$3"
     if [[ ! -f $file ]]; then

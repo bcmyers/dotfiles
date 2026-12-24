@@ -13,8 +13,9 @@
     };
   };
 
-  outputs = { self, nix-darwin, home-manager, ... }: {
-    darwinConfigurations.mac-mini = nix-darwin.lib.darwinSystem {
+  outputs = { self, nix-darwin, home-manager, ... }:
+  let
+    mini = nix-darwin.lib.darwinSystem {
       specialArgs = { username = "bcmyers"; };
       modules = [
         ./mac-mini/system.nix
@@ -26,6 +27,23 @@
           home-manager.users.${username} = import ./mac-mini/home.nix;
         })
       ];
+    };
+    inherit (mini) pkgs;
+    host = pkgs.stdenv.hostPlatform.system;
+  in {
+    darwinConfigurations.mac-mini = mini;
+
+    checks.${host} = {
+      system = mini.system;
+      developer = mini.config.home-manager.users.bcmyers.home.activationPackage;
+    };
+
+    # Work on this repository without activating it or installing user keys.
+    devShells.${host}.default = pkgs.mkShellNoCC {
+      packages = with pkgs; [
+        git git-lfs gh direnv age sops jq python3 shellcheck shfmt actionlint
+      ];
+      MINI_DEV_SHELL = "1";
     };
   };
 }

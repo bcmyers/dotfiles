@@ -38,9 +38,34 @@ outside it. Inspect the checkout before entering from an interactive shell.
 Use `direnv exec "$HOME/dev/project" command` for noninteractive SSH jobs.
 Keep the deployment checkout outside the trusted tree.
 
-## Testing
+## Build and test
 
-Run `bash mac-mini/test-scripts.sh` and build the system. To exercise
+The root flake defines the system, the Home Manager generation and the default
+development shell from one lockfile. On Apple silicon, enter the pinned shell
+with `nix develop --no-update-lock-file`. To use it in a reviewed project under
+`~/dev/`, put `use flake /Users/bcmyers/dotfiles --no-write-lock-file` in
+that project's `.envrc`. Projects with their own flake can use `use flake`.
+Never put credentials in a flake, shell hook or tracked environment file.
+
+Run `bash mac-mini/ci.sh` from a clean commit. The [GitHub Actions workflow](../.github/workflows/mac-mini.yml)
+runs the same checks on an Apple silicon runner for relevant pull requests
+and pushes to master or the integration branch. It needs no deployment secrets
+and never activates the configuration. It checks the workflow and shell
+scripts, exercises the offline provisioning tests and runs `nix flake check`
+to build both outputs. CI and bootstrap share the checks for the revision,
+launchd jobs, access controls and generated commands. Tests use a temporary
+home for automatic direnv loading, signed commits, an LFS round trip and
+two independent SOPS recipients. A third key must fail to decrypt.
+
+Before deploying, use the clean checkout on the real mini to run
+`bash mac-mini/bootstrap.sh --build` and compare its output with the build
+of the published commit. Follow [phone approval](DEPLOY.md) for activation.
+The hardware, primary account and live credentials are checked on the mini.
+Run `mac-mini-identity check` after onboarding to verify identity reuse.
+
+## Isolated profile test
+
+To exercise
 the generated Home Manager files without touching real keys, run
 
 ```sh

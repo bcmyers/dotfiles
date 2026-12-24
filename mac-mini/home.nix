@@ -6,6 +6,10 @@
       echo "Expected a user-owned directory at ~/dev" >&2
       exit 1
     fi
+    if [[ -d "$HOME/dev" ]] && (( 8#$(/usr/bin/stat -f %Lp "$HOME/dev") & 0022 )); then
+      echo "Remove group/other write access to ~/dev before trusting it" >&2
+      exit 1
+    fi
     if [[ ! -d "$HOME/dev" ]]; then
       run /bin/mkdir -m 700 "$HOME/dev"
     fi

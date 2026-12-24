@@ -3,9 +3,15 @@
 set -euo pipefail
 export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin
 die() { echo "$*" >&2; exit 1; }
+account=$(id -un)
 case ${1:-} in
-    --help) echo 'verify-admin.sh --build STORE_OUTPUT | --live [--reapply]'; exit 0 ;;
-    --build) [[ $# == 2 ]] || die "Supply the build output"; out=$2 ;;
+    --help) echo 'verify-admin.sh --build STORE_OUTPUT [PRIMARY_USER] | --live [--reapply]'; exit 0 ;;
+    --build)
+        [[ $# == 2 || $# == 3 ]] || die "Supply the build output"
+        out=$2
+        # Hosted runners have a different login name from the target Mac.
+        account=${3:-$account}
+        ;;
     --live)
         [[ $# == 1 || ( $# == 2 && $2 == --reapply ) ]] || die "Unexpected arguments"
         out=$(readlink -f /run/current-system)
@@ -26,7 +32,7 @@ helper=$(awk '/NOPASSWD:/ {print $5; exit}' "$file")
     die "Unexpected privileged helper"
 # Compare complete rules, not just a substring of an argument list.
 expected=$(for action in check restart-guard repair-remote reapply; do
-    printf '%s ALL=(root) NOPASSWD: NOSETENV: %s %s\n' "$(id -un)" "$helper" "$action"
+    printf '%s ALL=(root) NOPASSWD: NOSETENV: %s %s\n' "$account" "$helper" "$action"
 done)
 [[ $(grep 'NOPASSWD' "$file") == "$expected" ]] || die "Unexpected passwordless commands"
 echo "PASS  Four exact rules and root-owned store helper"

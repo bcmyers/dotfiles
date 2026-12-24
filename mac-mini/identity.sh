@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Run as the primary user after activation, never from a Nix build.
 set -euo pipefail
 umask 077
@@ -10,6 +11,10 @@ case "${1:-}" in
 esac
 [[ "$(uname -s)" == Darwin && "$(id -u)" != 0 ]] || die "Run as the Mac user"
 mode=$1
+if [[ $mode == init ]]; then
+    [[ -n "$2" && "$2" != *$'\n'* && "$3" =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$ ]] ||
+        die "Check name and email"
+fi
 ssh_dir="$HOME/.ssh"
 git_dir="$HOME/.config/git"
 age_dir="$HOME/Library/Application Support/sops/age"
@@ -41,8 +46,6 @@ identity="$git_dir/mini-identity"
 signers="$git_dir/mini-signers"
 age_file="$age_dir/keys.txt"
 if [[ $mode == init ]]; then
-    [[ -n "$2" && "$2" != *$'\n'* && "$3" =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$ ]] ||
-        die "Check name and email"
     if [[ ! -e "$identity" && ! -L "$identity" ]]; then
         git config --file "$identity" user.name "$2"
         git config --file "$identity" user.email "$3"
