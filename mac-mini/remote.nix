@@ -28,13 +28,6 @@ in
   system.activationScripts.postActivation.text = lib.mkAfter ''
     ${members} apply ${lib.escapeShellArg username} ${pkgs.jq}/bin/jq
   '';
-  # Start the independently installed app only inside the signed-in desktop.
-  launchd.user.agents.mac-mini-chatgpt.serviceConfig = {
-    Label = "org.nixos.mac-mini-chatgpt";
-    ProgramArguments = [ "/usr/bin/open" "-g" "/Applications/ChatGPT.app" ];
-    RunAtLoad = true;
-    LimitLoadToSessionType = "Aqua";
-  };
   # Independent of GUI login. Refresh exact peer addresses and the tunnel interface.
   # Keep the default deny rules even before Tailscale enrollment.
   launchd.daemons.mac-mini-desktop-guard = {

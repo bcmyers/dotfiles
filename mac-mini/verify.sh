@@ -105,6 +105,12 @@ else
     fail "Codex CLI missing or shadowed on the SSH path. See REMOTE-ACCESS.md"
 fi
 
+if /run/current-system/sw/bin/mac-mini-codex check; then
+    pass "Codex monitor, local handshake, ChatGPT account, desktop and Tailscale"
+else
+    fail "Check mac-mini-codex and CODEX.md"
+fi
+
 power=$(pmset -g custom 2>/dev/null) || power=
 setting_is() {
     printf '%s\n' "$power" | awk -v key="$1" -v expected="$2" '

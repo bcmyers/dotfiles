@@ -15,6 +15,10 @@ a{display:inline-block;font-weight:600;color:light-dark(#174fbd,#95bcff);padding
 button{width:100%;font:600 17px system-ui;padding:16px;border:0;border-radius:15px;background:#1953c7;color:white}
 button:disabled{opacity:.45}#refresh{color:inherit;background:none;font-size:15px}
 small{display:block;opacity:.8}#error{color:light-dark(#a11b14,#ffb4ad)}[hidden]{display:none}
+#health {border-left:4px solid #c98226}
+#health.ok {border-left-color:#2aa67c}
+#health strong {font-size:18px}
+#details {margin:6px 0;font-size:15px}
 </style>
 <header><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="28" height="24" rx="6"/><path d="M7 19h18"/><circle cx="22" cy="23.5" r=".7"/></svg>Mac mini &nbsp; / &nbsp; Nix deployments</header>
 <main>
@@ -29,6 +33,11 @@ small{display:block;opacity:.8}#error{color:light-dark(#a11b14,#ffb4ad)}[hidden]
 </article>
 <p id="error" role="alert"></p>
 <button id="submit" hidden></button>
+<article id="health" hidden aria-live="polite">
+<strong id="headline"></strong>
+<div id="details"></div>
+<small id="checked"></small>
+</article>
 <button id="refresh">Refresh status</button>
 </main>
 <script>
@@ -37,6 +46,21 @@ const el = id => document.getElementById(id);
 const decode = str => Uint8Array.from(atob(str.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
 const encode = b => b && btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 let timer, busy = false;
+let health;
+function renderHealth(){
+  const h = health || {}, stamp = h.checked * 1000, age = Date.now() - stamp;
+  const fresh = stamp && age >= -10000 && age <= 100000;
+  const ok = fresh && h.server==="ready" && h.account==="signed-in" &&
+    h.tailscale==="online" && h.desktop==="running" && h.recovery==="enabled";
+  el("health").classList.toggle("ok", Boolean(ok));
+  el("headline").textContent = !fresh ? "Codex · No recent check" :
+    ok ? "Codex · Local checks passed" : "Codex · Needs attention";
+  el("details").textContent = fresh ? ["Server "+h.server, "Account "+h.account.replaceAll("-"," "),
+    h.desktop==="guard-stale" ? "ChatGPT monitor overdue" : "ChatGPT "+h.desktop.replaceAll("-"," "), "Tailscale "+h.tailscale, "Recovery "+h.recovery].join(" · ")
+    : "Refresh to check the monitor.";
+  el("checked").textContent = stamp ? "Checked "+new Date(stamp).toLocaleString() : "Waiting for a report";
+}
+setInterval(renderHealth, 5000);
 async function show(){
   if(busy) return;
   busy = true;
@@ -47,6 +71,9 @@ async function show(){
     const reply = await fetch("/state", {cache:"no-store"});
     if(!reply.ok) throw Error();
     const s = await reply.json(), p = s.pending, opts = s.options;
+    health = s.codex;
+    renderHealth();
+    el("health").hidden = !s.paired;
     el("title").textContent = s.pairing ? "Pair this iPhone" : !s.paired ? "Pairing closed" :
       p ? "Review deployment" : s.result;
     el("message").textContent = s.pairing ? "Create a passkey to approve deployments. Pairing alone makes no system changes." :
@@ -70,7 +97,8 @@ async function show(){
       el("submit").onclick = () => sign(s.pairing, opts);
       el("submit").hidden = false;
     } else if(s.result.startsWith("Approved") || s.result==="Deploying") timer=setTimeout(show,3500);
-  } catch {el("title").textContent="Unable to connect";el("error").textContent="Check Tailscale and refresh."}
+    else if(s.paired) timer=setTimeout(show,30000);
+  } catch {el("health").hidden=true;el("title").textContent="Unable to connect";el("error").textContent="Check Tailscale and refresh."}
   finally {busy=false}
 }
 async function sign(pairing, opts){

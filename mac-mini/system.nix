@@ -38,7 +38,7 @@ let
   backup = pkgs.writeShellScriptBin "mac-mini-backup" (builtins.readFile ./backup.sh);
 in
 {
-  imports = [ ./remote.nix ./deploy.nix ./desktop.nix ];
+  imports = [ ./remote.nix ./deploy.nix ./desktop.nix ./codex.nix ];
   nixpkgs.hostPlatform = "aarch64-darwin";
   system.primaryUser = username;
   users.users.${username}.home = "/Users/${username}";

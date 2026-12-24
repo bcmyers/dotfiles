@@ -112,3 +112,19 @@ del s["running"]
 a.request(s, item["revision"], item["current"], item["output"])
 denied(a.verify, s, "approve", proof)
 print("PASS: phone, origin, registration, UV, exact request, expiry, activation guard and replay")
+
+# A report only updates display data, never the approval or deployment state.
+info = dict(server="ready", account="signed-in", desktop="running", tailscale="online",
+            recovery="enabled")
+deploy.control(["codex-health", info])
+checked = deploy.HEALTH.copy()
+assert checked["checked"] > 0 and checked["server"] == "ready"
+for invalid in [dict(info, server="<script>"), dict(info, checked=1), {"server": "ready"}, None]:
+    denied(deploy.control, ["codex-health", invalid])
+assert deploy.HEALTH == checked
+with patch.object(deploy, "transaction") as transaction, patch.object(deploy, "phone") as permit:
+    transaction.return_value.__enter__.return_value = s
+    assert deploy.remote({"action": "state"})["codex"] == checked
+    permit.assert_called_once()
+    assert "codex" not in s
+print("PASS  Health reports are bounded and separate from the approval state")

@@ -87,6 +87,17 @@ out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#
 [[ "$out" == /nix/store/* && -x "$out/sw/bin/darwin-rebuild" ]] || die "Unexpected build result"
 "$out/sw/bin/codex" app-server proxy --help >/dev/null ||
     die "The system Codex CLI must support the SSH app-server proxy"
+"$out/sw/bin/mac-mini-codex" --help >/dev/null
+watcher="$out/Library/LaunchDaemons/org.nixos.mac-mini-codex.plist"
+gui="$out/user/Library/LaunchAgents/org.nixos.mac-mini-chatgpt.plist"
+[[ $(plutil -extract UserName raw -o - "$watcher") == "$configured_user" &&
+   $(plutil -extract AbandonProcessGroup raw -o - "$watcher") == true &&
+   $(plutil -extract StartInterval raw -o - "$watcher") == 30 &&
+   $(plutil -extract RunAtLoad raw -o - "$watcher") == true &&
+   $(plutil -extract LimitLoadToSessionType raw -o - "$gui") == Aqua &&
+   $(plutil -extract StartInterval raw -o - "$gui") == 30 &&
+   $(plutil -extract RunAtLoad raw -o - "$gui") == true ]] ||
+    die "Unexpected Codex recovery jobs"
 plist="$out/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
 [[ -x "$out/sw/bin/tailscale" && -x "$out/sw/bin/tailscaled" &&
    $(plutil -extract Label raw -o - "$plist") == com.tailscale.tailscaled &&

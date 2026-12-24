@@ -96,3 +96,5 @@ modules once their data, permissions, start conditions and health checks are
 known, rather than creating speculative daemons.
 
 See [delegated administration](ADMIN.md) for the four passwordless operations, testing and revocation.
+
+See [Codex health and crash recovery](CODEX.md) for the private iPhone status page, maintenance pause and isolated crash drill.

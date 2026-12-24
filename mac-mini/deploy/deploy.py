@@ -161,7 +161,26 @@ def evaluate(rev):
     return out
 
 
+# Volatile display data only. Never use a health report for authorization,
+# write it to the deployment state, or read a user-controlled path as root.
+HEALTH = {}
+FIELDS = {
+    "server": ("ready", "absent", "unresponsive"),
+    "account": ("signed-in", "sign-in-required", "unknown"),
+    "desktop": ("running", "closed", "logged-out", "guard-stale", "unknown"),
+    "tailscale": ("online", "offline", "unknown"),
+    "recovery": ("enabled", "paused"),
+}
+
+
 def control(args):
+    if args[:1] == ["codex-health"] and len(args) == 2:
+        info = args[1]
+        require(isinstance(info, dict) and info.keys() == FIELDS.keys() and
+                all(info[k] in values for k, values in FIELDS.items()))
+        HEALTH.update(info, checked=auth.now())
+        return {}
+
     if args[:1] == ["request"] and len(args) == 2:
         with transaction() as s:
             auth.expire(s)
@@ -182,7 +201,7 @@ def control(args):
             s["result"] = "Request cancelled"
         else:
             require(args == ["status"])
-        return auth.status(s)
+        return dict(auth.status(s), codex=HEALTH.copy())
 
 
 def remote(q):
@@ -192,7 +211,7 @@ def remote(q):
         if action == "home":
             return {}
         if action == "state":
-            return auth.page(s)
+            return dict(auth.page(s), codex=HEALTH.copy())
         auth.verify(s, action, q["credential"])
     if action == "approve":
         try:
