@@ -37,6 +37,7 @@ small{display:block;opacity:.8}#error{color:light-dark(#a11b14,#ffb4ad)}[hidden]
 <strong id="headline"></strong>
 <div id="details"></div>
 <small id="checked"></small>
+<a id="grafana" rel="noreferrer noopener" target="_blank">Open Grafana ↗</a>
 </article>
 <button id="refresh">Refresh status</button>
 </main>
@@ -74,6 +75,7 @@ async function show(){
     health = s.codex;
     renderHealth();
     el("health").hidden = !s.paired;
+    if(s.paired) el("grafana").href = "https://" + location.hostname + ":8443/";
     el("title").textContent = s.pairing ? "Pair this iPhone" : !s.paired ? "Pairing closed" :
       p ? "Review deployment" : s.result;
     el("message").textContent = s.pairing ? "Create a passkey to approve deployments. Pairing alone makes no system changes." :

@@ -1,15 +1,54 @@
 # Local observability
 
 Run `mac-mini-observe open` on the mini to open [Mini Overview](http://127.0.0.1:3000/d/mini-overview/mini-overview).
-From another device, use the existing private desktop and open the same
-address **inside the mini's session**. Loopback on the phone points to the
-phone. The iPhone approval service remains separate.
+The local URL works inside a private desktop session as well.
 
 The overview shows host capacity, network activity, OpenTelemetry intake,
 the seven Prometheus targets and a timeline of local Codex health. Select a
 start time under **Recent traces**, or expand a **Health log** entry and
 choose **Open trace**. Mini Trace shows the time spent reading the local
 report and measuring storage. A trace expires sooner than its log entry.
+
+## Grafana on the paired iPhone
+
+Connect Tailscale on the [paired phone](DEPLOY.md), open the existing
+approval page in Safari and tap **Open Grafana**. Bookmark the resulting
+page. On the mini, `mac-mini-grafana-phone url` prints the direct HTTPS URL.
+The phone uses the Grafana Viewer role. There is no Grafana password or
+extra Face ID prompt for reading a dashboard. Deployment approvals still
+require a verified passkey assertion on the original origin.
+
+- The [Nix module](grafana-phone.nix) runs a separate system job. It waits
+  for the existing pairing and a valid approval route on port 443. The
+  supervisor opens a root-only Unix socket and starts a foreground
+  [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
+  session on HTTPS port 8443. The session ends with the job. An occupied
+  port, an unexpected approval route or enabled Funnel blocks setup.
+- The HTTP process runs as the built-in `_www` user. It receives the
+  hostname, pinned device ID and owner ID through a pipe. It checks Serve
+  headers and the local Tailscale identity for each request. Other devices
+  on the same account cannot open this route. The existing SSH and desktop
+  permissions remain independent. Dashboard queries and Grafana Live stay
+  on the new origin. The gateway strips cookies and identity headers.
+- The phone and mini must both be online and tailnet policy must permit
+  TCP 8443 between them. Enrollment, HTTPS and pairing are the same
+  [one-time steps](DEPLOY.md) as the approval service. There are no device
+  addresses or credentials to put in Nix. Losing the phone requires
+  immediate device revocation in Tailscale. Unpairing stops the gateway
+  and enrolling a replacement phone starts it with the new binding.
+- On the mini run `mac-mini-grafana-phone check`. It verifies both Serve
+  routes, checks HTTPS with certificate validation and expects a denial
+  from the mini itself. Then open Grafana on the phone, check the live
+  target count and select a start time under **Recent traces**. Check
+  for the three spans. Use cellular with Wi-Fi off to test offsite access.
+- For diagnosis inspect `launchctl print system/org.nixos.mini-grafana-phone`,
+  `tailscale serve status --json` and `/var/log/mac-mini-grafana-phone.log`.
+  The service records successful overview, query and trace requests at
+  most once per type per five minutes. There is no request-body logging.
+  If a different route owns port 8443, review it before making changes.
+  Do not reset Serve. To withdraw only Grafana access, roll back to the
+  local-only generation or remove this module and its page link. Local
+  monitoring continues independently.
 
 ## Install and test
 
@@ -48,7 +87,7 @@ five-minute heartbeats generate correlated log entries. Traces describe the
 health sampler. There is no ingestion of conversations, prompts, shell
 history, personal files, unified logs or model calls.
 
-All listeners use `127.0.0.1`. Local processes can read data and submit
+All monitoring backends listen on `127.0.0.1`. Local processes can read data and submit
 telemetry. Grafana grants a local Viewer role, with dashboard edits,
 initial administrator creation and the login form disabled. Treat local
 processes as trusted. Do not forward these ports publicly or point an

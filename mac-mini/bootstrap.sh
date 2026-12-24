@@ -136,6 +136,12 @@ guard="$out/Library/LaunchDaemons/org.nixos.mac-mini-desktop-guard.plist"
 "$out/sw/bin/mac-mini-access" --help >/dev/null
 /sbin/pfctl -q -a com.apple/000.mac-mini-desktop -nf mac-mini/desktop.pf
 /bin/bash mac-mini/verify-admin.sh --build "$out"
+gateway="$out/Library/LaunchDaemons/org.nixos.mini-grafana-phone.plist"
+"$out/sw/bin/mac-mini-grafana-phone" --help >/dev/null
+[[ $(plutil -extract ProgramArguments.2 raw -o - "$gateway") == *"/bin/mac-mini-grafana-phone run" &&
+   $(plutil -extract KeepAlive raw -o - "$gateway") == true &&
+   $(plutil -extract RunAtLoad raw -o - "$gateway") == true ]] ||
+    die "Unexpected Grafana phone job"
 deploy="$out/sw/bin/mac-mini-deploy"
 "$deploy" --help >/dev/null
 [[ "$(plutil -extract configurationRevision raw -o - "$out/darwin-version.json")" == "$revision" ]] ||

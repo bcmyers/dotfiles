@@ -30,6 +30,10 @@ private key or tailnet identifier belongs in this checkout.
 4. Check `mac-mini-deploy status` for paired status. Test a different
    reviewed commit on cellular before relying on offsite operation.
 
+The paired iPhone can also open [Grafana](OBSERVABILITY.md#grafana-on-the-paired-iphone)
+from the health card. This separate Viewer origin follows the same device
+binding. Revoking the pairing also disconnects the dashboard gateway.
+
 ## Normal deployment
 
 Use a clean checkout of a reviewed, published commit on the mini. The
