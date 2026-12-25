@@ -11,9 +11,22 @@ let
     else
       self.homeConfigurations."root@work-devbox-${system}".config;
   personal = config: config.home-manager.users.bcmyers;
+  editorMatches =
+    home: personalPlugins:
+    let
+      pins = home.dotfiles.neovim.pluginPins;
+      lua = home.programs.neovim.initLua;
+      inherit (pkgs.lib) all hasInfix;
+    in
+    (pins ? "windsurf.vim") == personalPlugins
+    && hasInfix "windsurf.vim" lua == personalPlugins
+    && all (pin: hasInfix pin.src lua && hasInfix pin.rev lua && pin.version == "'${pin.rev}'") (
+      builtins.attrValues pins
+    );
   hasSecrets = home: (home.sops.secrets or { }) != { };
 in
 assert !hasSecrets work;
+assert editorMatches work false;
 assert work.programs.fish.enable && work.programs.neovim.enable;
 assert
   if isDarwin then
@@ -24,6 +37,7 @@ assert
     && mini.power.restartAfterPowerFailure
     && (personal mini).programs.zsh.enable
     && !hasSecrets (personal mini)
+    && editorMatches (personal laptop) true
     && hasSecrets (personal laptop)
     && (personal laptop).programs.fish.enable
     && !laptop.services.tailscale.enable
@@ -36,7 +50,8 @@ assert
 assert
   system != "x86_64-linux"
   || (
-    hasSecrets (personal pad)
+    editorMatches (personal pad) true
+    && hasSecrets (personal pad)
     && pad.boot.lanzaboote.enable
     && !pad.services.openssh.openFirewall
     && !pad.services.openssh.settings.PasswordAuthentication
