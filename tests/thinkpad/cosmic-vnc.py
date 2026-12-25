@@ -32,17 +32,20 @@ def start_sharing():
             + krfb + " --nodialog")
 
 
-def vnc(arguments, password="vmtest42"):
+def capture_command(path, password="vmtest42"):
     # Public disposable-test credential; never used on the physical ThinkPad.
-    machine.succeed(vncdo + " -t 15 -s 127.0.0.1 -p " + shlex.quote(password)
-                    + " " + arguments + " pause 1", timeout=25)
+    return shlex.join([vncdo, "-t", "15", "-s", "127.0.0.1", "-p", password,
+                       "capture", path, "pause", "1"])
 
 
 def capture(name):
-    vnc("capture /tmp/" + name + ".png")
-    # vncdotool can return zero even when authentication fails: require output.
-    machine.succeed("test -s /tmp/" + name + ".png")
-    machine.copy_from_machine("/tmp/" + name + ".png")
+    path = "/tmp/" + name + ".png"
+    # The VNC listener can accept connections before PipeWire delivers a frame.
+    # A successful client exit alone does not establish that a capture was made.
+    machine.wait_until_succeeds(
+        f"rm -f {path} && {capture_command(path)} && test -s {path}", timeout=60
+    )
+    machine.copy_from_machine(path)
 
 
 with subtest("Approve COSMIC once in the disposable VM"):
@@ -65,7 +68,7 @@ with subtest("Approve COSMIC once in the disposable VM"):
     machine.wait_until_succeeds("test -s /home/alice/.local/state/krfbstaterc", timeout=60)
 
 with subtest("Password authentication and complete framebuffer"):
-    vnc("capture /tmp/wrong-password.png", password="wrongpwd")
+    machine.succeed(capture_command("/tmp/wrong-password.png", password="wrongpwd"), timeout=25)
     machine.succeed("test ! -e /tmp/wrong-password.png")
     assert "password check failed" in desktop("journalctl --user -u krfb-test --no-pager")
     capture("vnc-desktop")
@@ -82,8 +85,7 @@ with subtest("Password authentication and complete framebuffer"):
 with subtest("Reconnect after app restart without another approval"):
     desktop("systemctl --user stop krfb-test")
     start_sharing()
-    # Do not click or dismiss any portal here: capture and input must recover.
-    machine.sleep(3)
+    # A restored grant must deliver a frame without further portal interaction.
     capture("vnc-after-restart")
     restored = Image.open(machine.out_dir / "vnc-after-restart.png").convert("RGB")
     assert restored.size == remote.size
