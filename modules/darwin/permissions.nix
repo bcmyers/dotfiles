@@ -33,7 +33,7 @@ let
       account=${lib.escapeShellArg username}
       json=${pkgs.jq}/bin/jq
     ''
-    + builtins.readFile ../../mac-mini/scripts/remote/admin-root.sh
+    + builtins.readFile ../../scripts/mac-mini/remote/admin-root.sh
   );
   client = pkgs.writeShellScriptBin "mac-mini-admin" ''
     set -euo pipefail

@@ -18,7 +18,7 @@ MOCK
 chmod +x "$bin/mock"
 for cmd in uname id system_profiler plutil sudo; do ln -s mock "$bin/$cmd"; done
 run_switch() {
-    PATH="$bin" HOME=/Users/bcmyers arch="$1" model="$2" /bin/bash scripts/switch-personal-mac.sh
+    PATH="$bin" HOME=/Users/bcmyers arch="$1" model="$2" /bin/bash scripts/personal-mac/switch.sh
 }
 forbidden() {
     local message

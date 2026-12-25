@@ -1,6 +1,6 @@
 {
   imports = [
-    ../../profiles/home/workstation.nix
+    ../../profiles/workstation.nix
     ./aws.nix
     ./identity.nix
     ./neovim.nix

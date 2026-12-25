@@ -6,22 +6,22 @@
 }:
 let
   rules = pkgs.writeText "mac-mini-desktop.pf" (
-    builtins.readFile ../../mac-mini/scripts/remote/desktop.pf
+    builtins.readFile ../../scripts/mac-mini/remote/desktop.pf
   );
   guard = pkgs.writeShellScript "mac-mini-desktop-guard" (
     ''
       cli=${pkgs.tailscale}/bin/tailscale
       json=${pkgs.jq}/bin/jq
       checkMembers() { ${members} check ${lib.escapeShellArg username} "$json"; }
-      peerRules() { ${pkgs.python3}/bin/python3 -IB ${../../mac-mini/scripts/remote/desktop-peers.py} "$cli"; }
+      peerRules() { ${pkgs.python3}/bin/python3 -IB ${../../scripts/mac-mini/remote/desktop-peers.py} "$cli"; }
     ''
-    + builtins.readFile ../../mac-mini/scripts/remote/desktop-guard.sh
+    + builtins.readFile ../../scripts/mac-mini/remote/desktop-guard.sh
   );
   members = pkgs.writeShellScript "mac-mini-sharing-members" (
-    builtins.readFile ../../mac-mini/scripts/remote/sharing-members.sh
+    builtins.readFile ../../scripts/mac-mini/remote/sharing-members.sh
   );
   policy = pkgs.writeText "mac-mini-ssh-policy.jq" (
-    builtins.readFile ../../mac-mini/scripts/remote/ssh-policy.jq
+    builtins.readFile ../../scripts/mac-mini/remote/ssh-policy.jq
   );
   access = pkgs.writeShellScriptBin "mac-mini-access" (
     ''
@@ -34,7 +34,7 @@ let
       membersCmd=${members}
       policyFile=${policy}
     ''
-    + builtins.readFile ../../mac-mini/scripts/remote/access.sh
+    + builtins.readFile ../../scripts/mac-mini/remote/access.sh
   );
 in
 {

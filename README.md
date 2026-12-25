@@ -6,14 +6,14 @@ target machine. Building a configuration leaves the running system alone.
 
 | Target | Manager | Build on its platform | Setup |
 | --- | --- | --- | --- |
-| [Mac mini](hosts/mac-mini) | nix-darwin + Home Manager | `just build-mac-mini` | [First boot](mac-mini/docs/RECOVERY.md) · [Phone approval](mac-mini/docs/DEPLOY.md) |
+| [Mac mini](hosts/mac-mini) | nix-darwin + Home Manager | `just build-mac-mini` | [First boot](docs/mac-mini/recovery.md) · [Phone approval](docs/mac-mini/deploy.md) |
 | [Personal MacBook](hosts/personal-mac) | nix-darwin + Home Manager | `just build-personal-mac` | [Migration](docs/install-personal-mac.md) |
-| [ThinkPad](hosts/thinkpad) | NixOS + Home Manager | `just build-thinkpad` | [Installation](docs/install-thinkpad.md) · [Recovery](docs/thinkpad-availability.md) |
+| [ThinkPad](hosts/thinkpad) | NixOS + Home Manager | `just build-thinkpad` | [Installation](docs/thinkpad/install.md) · [Recovery](docs/thinkpad/availability.md) |
 | [Work Mac](hosts/work-mac) | Home Manager | `just build-work-mac` | [Work Mac](docs/install-work-mac.md) |
 | [Work devbox](hosts/work-devbox) | Home Manager | `just build-work-devbox` | [x86_64 and ARM64 Linux](docs/install-work-devbox.md) |
 
-**Edit the mini from the MacBook** with the [VS Code Remote – SSH guide](mac-mini/docs/VSCODE.md).
-The [mini operator guide](mac-mini/README.md) covers remote access, Codex,
+**Edit the mini from the MacBook** with the [VS Code Remote – SSH guide](docs/mac-mini/vscode.md).
+The [mini operator guide](docs/mac-mini/README.md) covers remote access, Codex,
 Grafana, backup and recovery. The two personal Macs use the same account name
 but have separate homes in Nix. The mini uses Zsh and per-device SSH signing.
 The workstation uses Fish and the personal GPG and SOPS configuration.
@@ -32,22 +32,31 @@ just format          # format Nix sources
 
 [CI](.github/workflows/nix.yml) evaluates the flake across all three platforms.
 Apple silicon builds the two Darwin systems, the work Mac home and both VS Code
-profiles. Linux builds each devbox home on its own architecture. The ThinkPad
-system and its VM tests are evaluated in CI. Run the actual [VM tests](docs/install-thinkpad.md#verify-a-new-revision)
-on a Linux builder before installing on hardware.
+profiles. Linux builds each devbox home on its own architecture and the
+ThinkPad system on x86_64. The [ThinkPad tests](docs/thinkpad/install.md#verify-a-new-revision)
+use disposable VMs for the encrypted disk, Secure Boot, TPM and COSMIC.
+No CI job activates a configuration on a physical machine.
 
 ## Where changes belong
 
 | Change | Location |
 | --- | --- |
 | Select a machine’s OS, accounts and features | [hosts](hosts) |
-| Change shared Nix settings or mini services | [modules/system](modules/system) · [modules/darwin](modules/darwin) |
+| Change system settings or services | [Shared](modules/shared) · [macOS](modules/darwin) · [NixOS](modules/nixos) |
 | Configure a program or package group | [modules/home](modules/home) |
-| Compose workstation and headless environments | [profiles/home](profiles/home) |
+| Compose workstation and headless environments | [profiles](profiles) |
 | Select account identity, SSH or signing policy | [users](users) · [credentials](docs/ssh.md) |
 | Package applications, service code or editor extensions | [pkgs](pkgs) |
 | Maintain Neovim configuration and public trust files | [files](files) |
-| Run checks and operate a machine | [justfile](justfile) · [scripts](scripts) · [tests](tests) · [mini operations](mac-mini) |
+| Build, test and operate a machine | [justfile](justfile) · [scripts](scripts) · [tests](tests) · [guides](docs) |
+
+Each [host](hosts) has one `default.nix` entry point. Keep hardware, storage,
+accounts and host-specific choices there. Put reusable behavior in the
+corresponding module and select it from the host. Scripts, guides and
+integration tests use the same host name as their directory. For example,
+the mini’s [first boot script](scripts/mac-mini/first-boot.sh) runs its
+[provisioning tests](tests/mac-mini/test-provisioning.sh) as described in
+[recovery](docs/mac-mini/recovery.md).
 
 ## Updates and migration
 

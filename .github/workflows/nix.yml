@@ -15,17 +15,21 @@ concurrency:
 
 jobs:
   check:
-    name: ${{ matrix.system }}
+    name: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - runner: macos-15
-            system: aarch64-darwin
+            target: aarch64-darwin
           - runner: ubuntu-24.04
-            system: x86_64-linux
+            target: x86_64-linux
           - runner: ubuntu-24.04-arm
-            system: aarch64-linux
+            target: aarch64-linux
+          - runner: ubuntu-24.04
+            target: thinkpad
+          - runner: ubuntu-24.04
+            target: thinkpad-vms
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -36,21 +40,45 @@ jobs:
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.6/install
           install_sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
+      # Only on disposable GitHub-hosted Linux runners. The full desktop
+      # closure alone exceeds the runner's guaranteed free space.
+      - name: Prepare the ThinkPad builder
+        if: startsWith(matrix.target, 'thinkpad') && runner.environment == 'github-hosted'
+        run: |
+          if (( $(df -BG --output=avail /nix | tail -1 | tr -dc 0-9) < 34 )); then
+            for sdk in /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup; do
+              if [[ -d "$sdk" ]]; then sudo rm -r -- "$sdk"; fi
+            done
+          fi
+          df -h /nix
+          sudo chgrp nixbld /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - name: Build the ThinkPad and boot its encrypted install in a disposable VM
+        if: matrix.target == 'thinkpad'
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
+            .#checks.x86_64-linux.thinkpad .#checks.x86_64-linux.disko-test
+      - name: Exercise Secure Boot, TPM recovery and COSMIC in disposable VMs
+        if: matrix.target == 'thinkpad-vms'
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 --keep-going \
+            .#checks.x86_64-linux.thinkpad-boot .#checks.x86_64-linux.cosmic-remote-desktop \
+            .#checks.x86_64-linux.cosmic-vnc
       - name: Evaluate all hosts and ThinkPad VM tests
-        if: matrix.system == 'x86_64-linux'
+        if: matrix.target == 'x86_64-linux'
         run: nix flake check --all-systems --no-build --no-update-lock-file
       - name: Test the ThinkPad updater and swap recovery
-        if: matrix.system == 'x86_64-linux'
+        if: matrix.target == 'x86_64-linux'
         run: |
           python3 -IB tests/chatgpt-updater.py
-          python3 -IB tests/thinkpad-swap-resize.py
+          python3 -IB tests/thinkpad/swap-resize.py
       - name: Build the native Linux development environment
-        if: runner.os == 'Linux'
+        if: endsWith(matrix.target, '-linux')
         env:
-          SYSTEM: ${{ matrix.system }}
+          SYSTEM: ${{ matrix.target }}
         run: |
-          nix build --no-link --print-out-paths --no-update-lock-file \
-            ".#checks.$SYSTEM.work-devbox" ".#checks.$SYSTEM.profiles"
+          ./scripts/work-devbox/build.sh --no-link --print-out-paths --no-update-lock-file
+          nix build --no-link --print-out-paths --no-update-lock-file ".#checks.$SYSTEM.profiles"
       - name: Build all Mac profiles and test the mini
         if: runner.os == 'macOS'
-        run: bash mac-mini/ci.sh
+        run: bash scripts/ci/darwin.sh

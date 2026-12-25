@@ -65,7 +65,7 @@
   home.packages = with pkgs; [
     age
     sops
-    (writeShellScriptBin "mac-mini-identity" (builtins.readFile ../../mac-mini/scripts/identity.sh))
+    (writeShellScriptBin "mac-mini-identity" (builtins.readFile ../../scripts/mac-mini/identity.sh))
     gh
     htop
     ripgrep

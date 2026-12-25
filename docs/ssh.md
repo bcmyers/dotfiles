@@ -7,7 +7,7 @@ authorized public keys. Private keys, passphrases, known-host history, GitHub
 tokens, and Codex login state remain local. Never put them in Nix expressions
 or copy them into the repository.
 
-For the mini, follow the [developer access guide](../mac-mini/docs/DEVELOPER.md).
+For the mini, follow the [developer access guide](mac-mini/developer.md).
 The rest of this guide applies to the MacBook and ThinkPad.
 
 ## Tailscale aliases

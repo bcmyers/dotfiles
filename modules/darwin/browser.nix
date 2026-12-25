@@ -32,17 +32,17 @@ let
       extensionId=${extensionId}
       manifest=${extensionManifest}
     ''
-    + builtins.readFile ../../mac-mini/scripts/browser/chrome-extension.sh
+    + builtins.readFile ../../scripts/mac-mini/browser/chrome-extension.sh
   );
   browser = pkgs.writeShellScriptBin "mac-mini-browser" (
     ''
       export PATH=/usr/bin:/bin:/usr/sbin:/sbin
       account=${pkgs.lib.escapeShellArg username}
-      handlers=${../../mac-mini/scripts/browser/browser-default.swift}
+      handlers=${../../scripts/mac-mini/browser/browser-default.swift}
       json=${pkgs.jq}/bin/jq
       extension=${chromeExtension}
     ''
-    + builtins.readFile ../../mac-mini/scripts/browser/browser.sh
+    + builtins.readFile ../../scripts/mac-mini/browser/browser.sh
   );
 in
 {

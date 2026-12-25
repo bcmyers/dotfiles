@@ -48,9 +48,9 @@
     }:
     let
       mac = "aarch64-darwin";
-      linux = "x86_64-linux";
+      x86Linux = "x86_64-linux";
       linuxSystems = [
-        linux
+        x86Linux
         "aarch64-linux"
       ];
       eachSystem = nixpkgs.lib.genAttrs ([ mac ] ++ linuxSystems);
@@ -78,38 +78,33 @@
         specialArgs = { inherit username; };
         modules = [
           home-manager.darwinModules.home-manager
+          ./modules/shared
           ./hosts/mac-mini
-          {
-            system.configurationRevision = self.rev or null;
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-          }
+          { system.configurationRevision = self.rev or null; }
         ];
       };
       personalMac = nix-darwin.lib.darwinSystem {
         specialArgs = homeArgs mac;
         modules = [
           home-manager.darwinModules.home-manager
-          ./modules/system
+          ./modules/shared/workstation.nix
           ./hosts/personal-mac
         ];
       };
       thinkpad = nixpkgs.lib.nixosSystem {
-        system = linux;
-        specialArgs = homeArgs linux;
+        system = x86Linux;
+        specialArgs = homeArgs x86Linux;
         modules = [
           inputs.disko.nixosModules.disko
           inputs.lanzaboote.nixosModules.lanzaboote
           inputs.nixos-hardware.nixosModules.lenovo-thinkpad-x1-extreme
           home-manager.nixosModules.home-manager
-          ./modules/system
+          ./modules/shared/workstation.nix
           ./hosts/thinkpad
         ];
       };
-      workMac = standalone mac ./hosts/work-mac/home.nix;
-      devboxes = nixpkgs.lib.genAttrs linuxSystems (
-        system: standalone system ./hosts/work-devbox/home.nix
-      );
+      workMac = standalone mac ./hosts/work-mac;
+      devboxes = nixpkgs.lib.genAttrs linuxSystems (system: standalone system ./hosts/work-devbox);
       vscode = import ./pkgs/vscode {
         inherit (mini) pkgs;
         inherit username;
@@ -146,11 +141,11 @@
         // nixpkgs.lib.optionalAttrs (builtins.elem system linuxSystems) {
           work-devbox = devboxes.${system}.activationPackage;
         }
-        // nixpkgs.lib.optionalAttrs (system == linux) (
-          import ./tests/thinkpad.nix {
+        // nixpkgs.lib.optionalAttrs (system == x86Linux) (
+          import ./tests/thinkpad {
             inherit inputs build;
-            pkgs = pkgsFor linux;
-            krfb = self.packages.${linux}.thinkpad-vnc-trial;
+            pkgs = pkgsFor x86Linux;
+            krfb = self.packages.${x86Linux}.thinkpad-vnc-trial;
           }
         )
       );
@@ -161,20 +156,41 @@
           prompt = promptFor system;
         }
         // nixpkgs.lib.optionalAttrs (system == mac) vscode.packages
-        // nixpkgs.lib.optionalAttrs (system == linux) {
+        // nixpkgs.lib.optionalAttrs (system == x86Linux) {
           default = build.toplevel;
-          disko = inputs.disko.packages.${linux}.disko;
+          disko = inputs.disko.packages.${x86Linux}.disko;
           disko-test = build.installTest;
-          thinkpad-boot-test = self.checks.${linux}.thinkpad-boot;
-          thinkpad-vnc-trial = (pkgsFor linux).callPackage ./pkgs/krfb-cosmic { };
+          thinkpad-boot-test = self.checks.${x86Linux}.thinkpad-boot;
+          thinkpad-vnc-trial = (pkgsFor x86Linux).callPackage ./pkgs/krfb-cosmic { };
           inherit (build) vm;
         }
       );
       apps = eachSystem (
         system:
-        import ./lib/apps.nix {
-          inherit inputs build;
+        let
           pkgs = pkgsFor system;
+          app = package: name: description: {
+            type = "app";
+            program = "${package}/bin/${name}";
+            meta = { inherit description; };
+          };
+        in
+        {
+          age-keygen = app pkgs.age "age-keygen" "Generate an age identity";
+          home-manager =
+            app home-manager.packages.${system}.home-manager "home-manager"
+              "Manage a standalone home";
+          sops = app pkgs.sops "sops" "Edit encrypted secrets";
+        }
+        // pkgs.lib.optionalAttrs (system == mac) {
+          darwin-rebuild =
+            app nix-darwin.packages.${system}.darwin-rebuild "darwin-rebuild"
+              "Build or switch a named Mac configuration";
+        }
+        // pkgs.lib.optionalAttrs (system == x86Linux) {
+          sbctl = app pkgs.sbctl "sbctl" "Manage Secure Boot keys";
+          nixos-install = app build.nixos-install "nixos-install" "Install the ThinkPad system";
+          nixos-rebuild = app build.nixos-rebuild "nixos-rebuild" "Build or switch the ThinkPad system";
         }
       );
 

@@ -45,7 +45,7 @@ Edit the encrypted file from the repository root with:
 The dedicated ThinkPad identity is staged on the Mac at
 `~/Library/Application Support/sops/age/thinkpad-keys.txt` until NixOS is
 installed. Copy it to the Linux path over an authenticated SSH connection as
-described in `../docs/install-thinkpad.md`. Keep both identity files mode 600
+described in `../docs/thinkpad/install.md`. Keep both identity files mode 600
 and their containing directories mode 700.
 
 To add or replace a machine identity, generate it through the pinned flake app,

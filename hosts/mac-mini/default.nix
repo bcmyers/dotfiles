@@ -1,7 +1,7 @@
 { pkgs, username, ... }:
 let
   verify = pkgs.writeShellScriptBin "mac-mini-verify" (
-    builtins.readFile ../../mac-mini/scripts/verify.sh
+    builtins.readFile ../../scripts/mac-mini/verify.sh
   );
 in
 {
@@ -23,7 +23,6 @@ in
   # State compatibility, not a version pin. Don't bump when updating inputs.
   system.stateVersion = 7;
 
-  nix.settings = import ../../lib/nix-settings.nix;
   home-manager.users.${username} = import ./home.nix;
 
   # Apply only to the dedicated server, never the laptop.

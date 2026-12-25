@@ -1,7 +1,7 @@
 {
   imports = [
-    ../../profiles/home/identities/openai.nix
-    ../../profiles/home/work-devbox.nix
+    ../../profiles/work-identity.nix
+    ../../profiles/work-devbox.nix
   ];
 
   home = {

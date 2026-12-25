@@ -1,7 +1,7 @@
 { pkgs, username, ... }:
 let
   backup = pkgs.writeShellScriptBin "mac-mini-backup" (
-    builtins.readFile ../../mac-mini/scripts/backup.sh
+    builtins.readFile ../../scripts/mac-mini/backup.sh
   );
 in
 {

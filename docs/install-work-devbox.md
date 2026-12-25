@@ -77,7 +77,7 @@ Then use the guarded activation script from that same checkout. Activate
 without `sudo`—the shell is already root:
 
 ```console
-./scripts/switch-work-devbox.sh
+./scripts/work-devbox/switch.sh
 ```
 
 Conflicting files receive the `.home-manager-backup` suffix; inspect them

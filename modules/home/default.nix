@@ -2,7 +2,7 @@
   imports = [
     ./core.nix
     ./packages/base.nix
-    ./platform
+    ./platform/darwin.nix
     ./programs/editor.nix
     ./programs/git.nix
     ./programs/shell.nix

@@ -5,8 +5,9 @@ default:
 build-mac-mini:
     ./scripts/nix-flake.sh build --no-update-lock-file --no-link --print-out-paths '.#darwinConfigurations.mac-mini.system'
 
-test-mac-mini:
-    bash mac-mini/ci.sh
+# Build both Darwin hosts and the work Mac home. Run the mini integration tests.
+test-darwin:
+    bash scripts/ci/darwin.sh
 
 build-thinkpad:
     ./scripts/nix-flake.sh build '.#nixosConfigurations.thinkpad.config.system.build.toplevel' --out-link result-thinkpad --cores 3 --max-jobs 2
@@ -15,7 +16,7 @@ build-work-mac:
     ./scripts/nix-flake.sh build '.#homeConfigurations."brian.myers@work-mac".activationPackage'
 
 build-work-devbox:
-    ./scripts/build-work-devbox.sh
+    ./scripts/work-devbox/build.sh
 
 build-personal-mac:
     ./scripts/nix-flake.sh build '.#darwinConfigurations.personal-mac.system'
@@ -30,7 +31,7 @@ test-thinkpad-boot:
     ./scripts/nix-flake.sh build '.#thinkpad-boot-test' --print-build-logs
 
 test-thinkpad-swap-resize:
-    python3 ./tests/thinkpad-swap-resize.py
+    python3 ./tests/thinkpad/swap-resize.py
 
 test-cosmic-remote-desktop:
     ./scripts/nix-flake.sh build '.#checks.x86_64-linux.cosmic-remote-desktop' --out-link result-cosmic-remote-desktop --print-build-logs --cores 3 --max-jobs 2
@@ -39,15 +40,16 @@ test-cosmic-vnc:
     ./scripts/nix-flake.sh build '.#checks.x86_64-linux.cosmic-vnc' --out-link result-cosmic-vnc --print-build-logs --cores 3 --max-jobs 2
 
 connect-thinkpad-desktop:
-    bash ./scripts/connect-thinkpad-desktop.sh
+    bash ./scripts/thinkpad/connect-desktop.sh
 
 prepare-thinkpad-vnc:
-    bash ./scripts/prepare-thinkpad-vnc.sh
+    bash ./scripts/thinkpad/prepare-vnc.sh
 
 connect-thinkpad-vnc:
-    bash ./scripts/connect-thinkpad-vnc.sh
+    bash ./scripts/thinkpad/connect-vnc.sh
 
 check: check-secrets
+    python3 -IB tests/docs.py
     ./scripts/nix-flake.sh flake check --all-systems --no-build --no-update-lock-file --print-build-logs
 
 check-secrets:
@@ -60,7 +62,7 @@ test-chatgpt-updater:
     python3 ./tests/chatgpt-updater.py
 
 restore-thinkpad-gpg:
-    bash ./scripts/restore-thinkpad-gpg.sh
+    bash ./scripts/thinkpad/restore-gpg.sh
 
 install-hooks:
     ./scripts/install-git-hooks.sh
@@ -75,16 +77,16 @@ show:
     ./scripts/nix-flake.sh flake show --all-systems
 
 switch-thinkpad:
-    ./scripts/switch-thinkpad.sh
+    ./scripts/thinkpad/switch.sh
 
 switch-personal-mac:
-    ./scripts/switch-personal-mac.sh
+    ./scripts/personal-mac/switch.sh
 
 switch-work-mac:
-    ./scripts/switch-work-mac.sh
+    ./scripts/work-mac/switch.sh
 
 switch-work-devbox:
-    ./scripts/switch-work-devbox.sh
+    ./scripts/work-devbox/switch.sh
 
 rust-update:
     rustup update stable

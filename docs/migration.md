@@ -28,13 +28,13 @@ directly. The mini has never needed a Stow step.
 | Bash, Fish, readline, Git, tmux and Neovim | [Home Manager programs](../modules/home/programs) and [editor files](../files/nvim) |
 | Alacritty and graphical apps | [Host-selected applications](../modules/home/apps) |
 | Personal GPG, SSH, AWS and credential helpers | [Personal workstation account](../users/bcmyers) |
-| Language tools, build dependencies and infrastructure CLIs | [Package groups](../modules/home/packages) selected by [profiles](../profiles/home) |
+| Language tools, build dependencies and infrastructure CLIs | [Package groups](../modules/home/packages) selected by [profiles](../profiles) |
 | Shell, signing and developer tools on the mini | [Dedicated mini home](../hosts/mac-mini/home.nix) |
 | Updates, garbage collection and switching | [Flake tasks](../justfile) and per-host Nix settings |
-| Old nginx and Certbot files | [Undeployed archive](../archive/web-server) |
+| Old nginx and Certbot files | [Undeployed archive](archive/web-server) |
 
 The former Ubuntu installer, pyenv hooks, global Yarn package list, Spotify
 daemon and ad hoc `~/.local/bin` helpers are retired. Retrieve an old helper
 from Git history if you need to port it. The work profiles never receive
-personal SOPS credentials. The [mini](../mac-mini/README.md) has its own
+personal SOPS credentials. The [mini](mac-mini/README.md) has its own
 bootstrap, backup and deployment procedures.

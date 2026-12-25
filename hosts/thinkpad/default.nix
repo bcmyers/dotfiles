@@ -3,11 +3,11 @@
   imports = [
     ./boot.nix
     ./availability.nix
-    ./codex.nix
-    ./desktop.nix
+    ../../modules/nixos/codex.nix
+    ../../modules/nixos/cosmic.nix
     ./disko.nix
     ./hardware.nix
-    ./networking.nix
+    ../../modules/nixos/networking.nix
     ./users.nix
     ./virtualization.nix
   ];
@@ -23,6 +23,7 @@
     home.homeDirectory = "/home/bcmyers";
   };
 
+  networking.hostName = "thinkpad";
   console.keyMap = "us";
 
   programs.fish = {
