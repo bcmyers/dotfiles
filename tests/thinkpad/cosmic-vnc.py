@@ -95,15 +95,22 @@ with subtest("Password authentication and complete framebuffer"):
     difference = ImageChops.difference(local.crop(crop), remote.crop(crop))
     assert max(ImageStat.Stat(difference).mean) < 3, "VNC pixels differ from desktop"
 
-with subtest("Reconnect after app restart without another approval"):
-    desktop("systemctl --user stop krfb-test")
-    wait_for_screencast(False)
-    start_sharing()
-    wait_for_screencast(True)
-    # A restored grant must deliver a frame without further portal interaction.
-    capture("vnc-after-restart")
-    restored = Image.open(machine.out_dir / "vnc-after-restart.png").convert("RGB")
-    assert restored.size == remote.size
-    difference = ImageChops.difference(remote.crop(crop), restored.crop(crop))
-    assert max(ImageStat.Stat(difference).mean) < 3, "capture did not recover"
-    desktop("systemctl --user stop krfb-test")
+# A fast restored session must work repeatedly without another portal click.
+for attempt in (1, 2):
+    with subtest(f"Reconnect after app restart {attempt} without another approval"):
+        desktop("systemctl --user stop krfb-test")
+        wait_for_screencast(False)
+        start_sharing()
+        try:
+            wait_for_screencast(True)
+        except Exception:
+            prompt = any("Allow remote control" in text for text in machine.get_screen_text_variants())
+            machine.log(f"Portal requested consent again: {prompt}")
+            raise
+        name = f"vnc-after-restart-{attempt}"
+        capture(name)
+        restored = Image.open(machine.out_dir / (name + ".png")).convert("RGB")
+        assert restored.size == remote.size
+        difference = ImageChops.difference(remote.crop(crop), restored.crop(crop))
+        assert max(ImageStat.Stat(difference).mean) < 3, "capture did not recover"
+desktop("systemctl --user stop krfb-test")

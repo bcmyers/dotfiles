@@ -206,7 +206,10 @@ sets that gate from the available credentials while retaining VNC password
 authentication. Remove the patch when the pinned release includes the fix.
 The package also flushes the portal restore token immediately; otherwise a
 service stop can discard the buffered grant and require approval again. The
-fresh VM test exercises this without opening or editing Krfb settings.
+[portal response patch](../../pkgs/krfb-cosmic/subscribe-before-request.patch)
+subscribes before each request so a fast reply on reconnect cannot race the
+listener. It follows the [XDG request protocol](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html)
+and leaves the consent decision with the desktop.
 Only Krfb needs recompilation; the COSMIC packages are reused.
 
 In an isolated COSMIC 1.7 VM, the fixed package delivered the desktop image
@@ -223,9 +226,11 @@ just test-cosmic-vnc
 ```
 
 It boots a disposable COSMIC session, approves the portal through the VM's
-virtual input, checks VNC authentication and framebuffer pixels, then restarts Krfb and tests without approving
-again. The VM uses public test credentials and software rendering; neither
-is applied to the ThinkPad desktop. Screenshots remain in `result-cosmic-vnc`.
+virtual input, checks the saved grant and compares VNC pixels with the
+local display. It restarts Krfb twice. Each time it waits for the old PipeWire
+source to close and requires a new stream and matching frame without another
+approval.
+Test credentials and software rendering stay in the VM. Screenshots remain in `result-cosmic-vnc`.
 The original portal smoke test remains separately available.
 
 Other options evaluated:
