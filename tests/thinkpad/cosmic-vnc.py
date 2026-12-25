@@ -124,4 +124,19 @@ for attempt in (1, 2):
         assert restored.size == remote.size
         difference = ImageChops.difference(remote.crop(crop), restored.crop(crop))
         assert max(ImageStat.Stat(difference).mean) < 3, "capture did not recover"
+with subtest("Control a Wayland window over VNC after reconnection"):
+    desktop("systemd-run --user --unit=vnc-input --setenv=GDK_BACKEND=wayland "
+            "--property=StandardOutput=journal " + input_target)
+    events = "journalctl --user -u vnc-input -o cat --no-pager"
+    machine.wait_until_succeeds(desktop_command(events + " | grep -Fx ready"), timeout=20)
+    machine.sleep(2)
+    # All input after the consent dialog must travel through the VNC client.
+    machine.succeed(shlex.join([vncdo, "-t", "20", "-s", "127.0.0.1", "-p", "vmtest42",
+                                "move", "640", "400", "pause", "1", "click", "1",
+                                "pause", "1", "type", "hello", "pause", "1"]), timeout=30)
+    received = desktop(events).splitlines()
+    assert "click" in received, received
+    keys = [line for line in received if line.startswith("key ")]
+    assert keys == ["key " + c for c in "hello"], received
+    desktop("systemctl --user stop vnc-input")
 desktop("systemctl --user stop krfb-test")

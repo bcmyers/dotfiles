@@ -3,6 +3,17 @@
   krfb ? null,
   vncClient ? null,
 }:
+let
+  inputTarget =
+    pkgs.runCommandCC "vnc-input-target"
+      {
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [ pkgs.gtk3 ];
+      }
+      ''
+        $CC ${./input.c} $(pkg-config --cflags --libs gtk+-3.0) -o "$out"
+      '';
+in
 pkgs.testers.runNixOSTest {
   name = if krfb == null then "cosmic-remote-desktop-portal" else "cosmic-vnc";
   globalTimeout = 300;
@@ -46,6 +57,7 @@ pkgs.testers.runNixOSTest {
   + pkgs.lib.optionalString (krfb != null) (
     ''
       krfb = "${krfb}/bin/krfb"
+      input_target = "${inputTarget}"
       vncdo = "${vncClient}/bin/vncdo"
       pw_dump = "${pkgs.lib.getBin pkgs.pipewire}/bin/pw-dump"
       jq = "${pkgs.lib.getExe pkgs.jq}"

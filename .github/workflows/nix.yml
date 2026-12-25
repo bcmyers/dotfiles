@@ -40,11 +40,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.target == 'x86_64-linux' && '0' || '1' }}
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           enable_kvm: ${{ startsWith(matrix.target, 'thinkpad') }}
           install_url: https://releases.nixos.org/nix/nix-2.35.6/install
           install_sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
+      - name: Scan the full checkout history and working tree for secrets
+        if: matrix.target == 'x86_64-linux'
+        run: ./scripts/check-secrets.sh
       - name: Build the ThinkPad and boot its encrypted install in a disposable VM
         if: matrix.target == 'thinkpad'
         run: |
