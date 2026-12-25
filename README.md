@@ -16,6 +16,7 @@ commands from the repository root on an Apple silicon Mac with Nix.
 | Build on the target mini | `./mac-mini/bootstrap.sh --build` |
 | Prepare a replacement Mac | [First boot and recovery](mac-mini/docs/RECOVERY.md) |
 | Set up credentials and direnv | [Developer access](mac-mini/docs/DEVELOPER.md) |
+| Edit on the mini from a MacBook | [VS Code over SSH](mac-mini/docs/VSCODE.md) |
 | Activate a reviewed commit | [iPhone approval](mac-mini/docs/DEPLOY.md) |
 
 ## Stow packages

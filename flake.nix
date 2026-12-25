@@ -37,14 +37,17 @@
       };
       inherit (mini) pkgs;
       system = pkgs.stdenv.hostPlatform.system;
+      vscode = import ./mac-mini/vscode { inherit pkgs username; };
     in
     {
       darwinConfigurations.mac-mini = mini;
 
       formatter.${system} = pkgs.nixfmt;
+      packages.${system} = vscode.packages;
 
       checks.${system} = {
         system = mini.system;
+        vscode = vscode.check;
         developer = mini.config.home-manager.users.${username}.home.activationPackage;
       };
 

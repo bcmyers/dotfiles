@@ -16,6 +16,7 @@ runs `.envrc` files on entry.
 | --- | --- |
 | Prepare replacement hardware, restore data or configure backups | [Recovery](docs/RECOVERY.md) |
 | Set up signing, GitHub, SOPS and the Nix shell | [Developer access](docs/DEVELOPER.md) |
+| Edit the remote checkout from a MacBook | [VS Code profiles](docs/VSCODE.md) |
 | Connect through Tailscale SSH and Screen Sharing | [Remote access](docs/REMOTE-ACCESS.md) |
 | Approve an exact system revision from the paired iPhone | [Deployment](docs/DEPLOY.md) |
 | Check or repair the selected generation | [Delegated administration](docs/ADMIN.md) |
@@ -58,6 +59,7 @@ preferences, account access and remote connectivity.
 | [modules/](modules/) | nix-darwin settings, packages, permissions and launchd jobs by feature |
 | [services/](services/) | Codex monitor, deployment service, Grafana phone gateway and telemetry code, each with its tests |
 | [scripts/](scripts/) | Local commands and helpers for provisioning, Chrome and remote access |
+| [vscode/](vscode/) | Pinned client and server extensions, setup and tests |
 | [tests/](tests/) | Build checks, isolated integration tests and opt-in live diagnostics |
 | [docs/](docs/) | Operating procedures and manual approvals |
 

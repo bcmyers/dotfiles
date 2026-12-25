@@ -4,6 +4,9 @@ The primary user's Home Manager profile supplies Git, Git LFS, direnv,
 nix-direnv, SOPS and age. Personal identities are provisioned as that user
 after activation. A rebuild never regenerates credentials.
 
+For remote editing, see [VS Code over Tailscale](VSCODE.md). The MacBook
+launcher and mini tools can be installed independently of system activation.
+
 ## Onboarding
 
 1. In the signed-in desktop run `gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web`.
@@ -47,7 +50,7 @@ with `nix develop --no-update-lock-file`. To use it in a reviewed project under
 that project's `.envrc`. Projects with their own flake can use `use flake`.
 Never put credentials in a flake, shell hook or tracked environment file.
 
-Format Nix files with `nix fmt flake.nix mac-mini/*.nix mac-mini/modules/*.nix`.
+Format Nix files with `nix fmt flake.nix mac-mini/*.nix mac-mini/modules/*.nix mac-mini/vscode/*.nix`.
 Run `bash mac-mini/ci.sh` from a clean commit. The [GitHub Actions workflow](../../.github/workflows/mac-mini.yml)
 runs the same checks on an Apple silicon runner for relevant pull requests
 and pushes to `master`. It needs no deployment secrets
