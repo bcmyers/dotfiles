@@ -1,5 +1,5 @@
 #!/bin/bash
-# system.nix supplies fixed paths in the store wrapper. Chrome rejects Nix
+# modules/darwin/browser.nix supplies fixed paths in the store wrapper. Chrome rejects Nix
 # symlinks and unsafe parents for machine-wide external extension files.
 # shellcheck disable=SC2154
 set -euo pipefail

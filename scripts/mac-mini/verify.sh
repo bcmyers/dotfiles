@@ -78,7 +78,7 @@ if tailscale --socket=/var/run/tailscaled.socket status --json --peers=false 2>/
     jq -e '.BackendState == "Running" and .Self.Online == true' >/dev/null 2>&1; then
     pass "Tailscale locally online"
 else
-    fail "Tailscale offline or enrollment required. See RECOVERY.md"
+    fail "Tailscale offline or enrollment required. See docs/mac-mini/recovery.md"
 fi
 
 if [[ ${1:-} == --tailscale ]]; then
@@ -102,19 +102,19 @@ ssh_codex=$(PATH="${CODEX_INSTALL_DIR:-$HOME/.local/bin}:$PATH" command -v codex
 if [[ -x /run/current-system/sw/bin/codex && "$ssh_codex" -ef /run/current-system/sw/bin/codex ]]; then
     pass "Codex SSH resolves to the active Nix CLI"
 else
-    fail "Codex CLI missing or shadowed on the SSH path. See REMOTE-ACCESS.md"
+    fail "Codex CLI missing or shadowed on the SSH path. See docs/mac-mini/remote-access.md"
 fi
 
 if /run/current-system/sw/bin/mac-mini-codex check; then
     pass "Codex monitor, local handshake, ChatGPT account, desktop and Tailscale"
 else
-    fail "Check mac-mini-codex and CODEX.md"
+    fail "Check mac-mini-codex and docs/mac-mini/codex.md"
 fi
 
 if /run/current-system/sw/bin/mac-mini-observe check; then
     pass "Observability services and recent metrics"
 else
-    fail "Check mac-mini-observe and OBSERVABILITY.md"
+    fail "Check mac-mini-observe and docs/mac-mini/observability.md"
 fi
 
 power=$(pmset -g custom 2>/dev/null) || power=
@@ -129,7 +129,7 @@ setting_is sleep 0 && pass "Computer sleep disabled" || fail "Computer sleep set
 
 case "$(fdesetup status 2>/dev/null)" in
     "FileVault is On.") pass "FileVault on. Local tailscaled cannot unlock a cold boot" ;;
-    "FileVault is Off.") printf 'WARN  FileVault off. Protect physical access and review RECOVERY.md\n' ;;
+    "FileVault is Off.") printf 'WARN  FileVault off. Protect physical access and review docs/mac-mini/recovery.md\n' ;;
     *) fail "FileVault status unknown" ;;
 esac
 if [[ ! -e /etc/kcpassword ]] &&
@@ -161,5 +161,5 @@ else
     fail "No recent successful scheduled backup; finish the backup setup and restore drill"
 fi
 
-printf '\nNot tested by this local check: pre-login reachability, offsite SSH/screen sharing, FileVault unlock, app sign-ins and permissions, Codex connectivity, repository integrity or restore. Use RECOVERY.md.\n'
+printf '\nNot tested by this local check: pre-login reachability, offsite SSH/screen sharing, FileVault unlock, app sign-ins and permissions, Codex connectivity, repository integrity or restore. Use docs/mac-mini/recovery.md.\n'
 [[ "$failures" -eq 0 ]] || exit 1

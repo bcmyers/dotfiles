@@ -28,7 +28,9 @@ jobs:
             target: aarch64-linux
           - runner: ubuntu-24.04
             target: thinkpad
-          - runner: ubuntu-24.04
+          # systemd-repart maps a user namespace for the boot fixture.
+          # The 24.04 runner rejects that operation inside the Nix build.
+          - runner: ubuntu-22.04
             target: thinkpad-vms
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -38,21 +40,9 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
+          enable_kvm: ${{ startsWith(matrix.target, 'thinkpad') }}
           install_url: https://releases.nixos.org/nix/nix-2.35.6/install
           install_sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
-      # Only on disposable GitHub-hosted Linux runners. The full desktop
-      # closure alone exceeds the runner's guaranteed free space.
-      - name: Prepare the ThinkPad builder
-        if: startsWith(matrix.target, 'thinkpad') && runner.environment == 'github-hosted'
-        run: |
-          if (( $(df -BG --output=avail /nix | tail -1 | tr -dc 0-9) < 34 )); then
-            for sdk in /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup; do
-              if [[ -d "$sdk" ]]; then sudo rm -r -- "$sdk"; fi
-            done
-          fi
-          df -h /nix
-          sudo chgrp nixbld /dev/kvm
-          sudo chmod g+rw /dev/kvm
       - name: Build the ThinkPad and boot its encrypted install in a disposable VM
         if: matrix.target == 'thinkpad'
         run: |

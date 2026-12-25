@@ -6,7 +6,7 @@ case "$status" in
     "FileVault is On.") ;;
     "FileVault is Off.")
         if [[ ${1:-} != --allow-filevault-off ]]; then
-            echo "FileVault is off. Review the Nix volume decision in RECOVERY.md." >&2
+            echo "FileVault is off. Review the Nix volume decision in docs/mac-mini/recovery.md." >&2
             exit 1
         fi
         echo "FileVault is off. The installer will create a Nix volume without APFS password protection."

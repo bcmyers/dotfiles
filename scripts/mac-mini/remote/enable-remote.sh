@@ -7,7 +7,7 @@ if [[ ${1:-} == --help ]]; then
     exit 0
 fi
 [[ $# == 2 && $1 == --approved && ${#2} -le 63 && $2 =~ ^[a-z]([a-z0-9-]*[a-z0-9])?$ ]] ||
-    { echo 'Review REMOTE-ACCESS.md and supply a lowercase DNS label.' >&2; exit 2; }
+    { echo 'Review docs/mac-mini/remote-access.md and supply a lowercase DNS label.' >&2; exit 2; }
 [[ $EUID != 0 ]] || { echo 'Start as the local admin user.' >&2; exit 1; }
 access=/run/current-system/sw/bin/mac-mini-access
 [[ -x $access ]] || { echo 'Activate the remote module first.' >&2; exit 1; }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Paths and user are supplied by system.nix.
+# Paths and user are supplied by modules/darwin/browser.nix.
 # shellcheck disable=SC2154
 set -euo pipefail
 die() { echo "$*" >&2; exit 1; }

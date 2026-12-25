@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installed with immutable helper paths by system.nix. Do not log the netmap.
+# Installed with immutable helper paths by modules/darwin/remote.nix. Do not log the netmap.
 # Variables are provided by remote.nix. Dollar expressions inside jq belong to jq.
 # shellcheck disable=SC2154,SC2016
 set -euo pipefail

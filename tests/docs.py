@@ -21,6 +21,10 @@ recipes = set(subprocess.check_output(["just", "--summary"], cwd=root, text=True
 def check_paths(path, text):
     if re.search(r"(?<!scripts/)(?<!tests/)\bmac-mini/(?:scripts/|tests/|docs/|[\w-]+\.sh)", text):
         raise SystemExit(f"{path} references the old top-level mini directory")
+    if str(path).endswith(".sh"):
+        for doc in re.findall(r"[\w/-]+\.md\b", text):
+            if doc not in tracked:
+                raise SystemExit(f"{path} references missing documentation {doc}")
     for name in commands.findall(text):
         if name not in tracked or not (root / name).is_file():
             raise SystemExit(f"{path} references an untracked or missing file {name}")

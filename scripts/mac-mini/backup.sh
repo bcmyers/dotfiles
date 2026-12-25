@@ -5,7 +5,7 @@ set -euo pipefail
 usage() {
     printf '%s\n' 'Usage: mac-mini-backup [dry-run|backup|check|snapshots|status]' \
         'Requires private repository, password, and paths files in ~/.config/mac-mini/backup.' \
-        'See RECOVERY.md for setup and restoration; defaults to dry-run.'
+        'See docs/mac-mini/recovery.md for setup and restoration; defaults to dry-run.'
 }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
