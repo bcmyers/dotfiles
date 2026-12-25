@@ -6,7 +6,7 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 out=$1
 configured_user=$2
 revision=$3
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 [[ "$out" == /nix/store/* && -x "$out/sw/bin/darwin-rebuild" ]] || die "Unexpected build result"
 "$out/sw/bin/codex" app-server proxy --help >/dev/null ||
     die "The system Codex CLI must support the SSH app-server proxy"
@@ -57,8 +57,8 @@ guard="$out/Library/LaunchDaemons/org.nixos.mac-mini-desktop-guard.plist"
    $(plutil -extract StartInterval raw -o - "$guard") == 60 ]] ||
     die "Missing or invalid desktop protection job"
 "$out/sw/bin/mac-mini-access" --help >/dev/null
-/sbin/pfctl -q -a com.apple/000.mac-mini-desktop -nf mac-mini/desktop.pf
-/bin/bash mac-mini/verify-admin.sh --build "$out" "$configured_user"
+/sbin/pfctl -q -a com.apple/000.mac-mini-desktop -nf mac-mini/scripts/remote/desktop.pf
+/bin/bash mac-mini/tests/verify-admin.sh --build "$out" "$configured_user"
 gateway="$out/Library/LaunchDaemons/org.nixos.mini-grafana-phone.plist"
 "$out/sw/bin/mac-mini-grafana-phone" --help >/dev/null
 [[ $(plutil -extract ProgramArguments.2 raw -o - "$gateway") == *"/bin/mac-mini-grafana-phone run" &&

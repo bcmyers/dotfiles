@@ -67,7 +67,7 @@ The Tailscale daemon handles authenticated SSH separately from macOS SSH.
 ```sh
 printf 'Chosen DNS label > '
 read -r label
-bash mac-mini/enable-remote.sh --approved "$label"
+bash mac-mini/scripts/remote/enable-remote.sh --approved "$label"
 ```
 
 The setup checks the effective SSH rules for personal source devices
@@ -132,12 +132,12 @@ the selected generation and repeat an authorized setup without prompts.
 
 ```sh
 bash mac-mini/bootstrap.sh --ensure-approved "$label" "$rev" </dev/null &&
-  bash mac-mini/enable-remote.sh --approved "$label" </dev/null
+  bash mac-mini/scripts/remote/enable-remote.sh --approved "$label" </dev/null
 ```
 
 If the built output is already active and selected, no system switch runs.
 An unchanged remote setup needs no sudo. For a strictly read-only remote
-check run `bash mac-mini/remote-status.sh "$label"`. This reports the most
+check run `bash mac-mini/scripts/remote/remote-status.sh "$label"`. This reports the most
 recent guard result. Use `mac-mini-admin check` for a live PF inspection without a password.
 The first install, a different system generation or a settings repair can
 still require local admin authentication. Missing authorization fails closed.
@@ -176,7 +176,7 @@ of assuming that a matching profile proves every activation step finished.
 
 ## Roll back to the previous Standard-only setup
 
-1. Keep Tailscale SSH available. [Restore the previous generation](README.md#repeatable-provisioning)
+1. Keep Tailscale SSH available. [Restore the previous generation](../README.md#activation-and-rollback)
    with the original proxy-only guard. Run `mac-mini-admin restart-guard` and confirm
    `sudo /run/current-system/sw/bin/mac-mini-access guard` succeeds.
 2. Inspect `sudo /run/current-system/sw/bin/tailscale --socket=/var/run/tailscaled.socket serve status`.

@@ -55,7 +55,7 @@ mode, stale data, GUI behavior and the broker's report validation. After
 `mac-mini-codex check` followed by `mac-mini-admin check`.
 
 With the live server running and the desktop signed in, run
-`/usr/bin/python3 mac-mini/codex-drill.py` from the deployed checkout.
+`/usr/bin/python3 mac-mini/tests/codex-drill.py` from the deployed checkout.
 It uses the system job's definition in a temporary launchd
 job in the user session with a disposable home, no login and a separate socket. It kills
 only its own test child, waits for scheduled recovery and confirms that

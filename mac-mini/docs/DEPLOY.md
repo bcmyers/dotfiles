@@ -95,7 +95,7 @@ activation does not establish offsite or cold-boot recovery.
 - Diagnose with the status command, /var/log/mac-mini-deploy.log and the
   root-only activation.log in the state directory. A failed activation may
   leave the selected profile ahead of the live system. Recover with the
-  authenticated switch or rollback described in [the README](README.md).
+  authenticated switch or rollback described in [the README](../README.md).
   For a crash with a stuck ticket or running state, verify the worker has
   stopped and the generation is healthy. Then use
   `sudo /run/current-system/sw/bin/mac-mini-deploy clear-interrupted`.

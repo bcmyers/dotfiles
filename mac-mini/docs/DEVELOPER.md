@@ -47,9 +47,10 @@ with `nix develop --no-update-lock-file`. To use it in a reviewed project under
 that project's `.envrc`. Projects with their own flake can use `use flake`.
 Never put credentials in a flake, shell hook or tracked environment file.
 
-Run `bash mac-mini/ci.sh` from a clean commit. The [GitHub Actions workflow](../.github/workflows/mac-mini.yml)
+Format Nix files with `nix fmt flake.nix mac-mini/*.nix mac-mini/modules/*.nix`.
+Run `bash mac-mini/ci.sh` from a clean commit. The [GitHub Actions workflow](../../.github/workflows/mac-mini.yml)
 runs the same checks on an Apple silicon runner for relevant pull requests
-and pushes to master or the integration branch. It needs no deployment secrets
+and pushes to `master`. It needs no deployment secrets
 and never activates the configuration. It checks the workflow and shell
 scripts, exercises the offline provisioning tests and runs `nix flake check`
 to build both outputs. CI and bootstrap share the checks for the revision,
@@ -65,14 +66,23 @@ Run `mac-mini-identity check` after onboarding to verify identity reuse.
 
 ## Isolated profile test
 
-To exercise
-the generated Home Manager files without touching real keys, run
+To exercise the generated Home Manager files without touching real keys, run
 
 ```sh
 hm=$(nix build --no-link --print-out-paths --no-update-lock-file \
-  .#darwinConfigurations.mac-mini.config.home-manager.users.$USER.home.activationPackage)
-bash mac-mini/test-developer.sh "$hm"
+  .#checks.aarch64-darwin.developer)
+bash mac-mini/tests/test-developer.sh "$hm"
 ```
 
 Rolling back Home Manager does not revoke GitHub keys or remove credentials.
 Preserve the private identity and signing records independently of Git.
+
+## Sharing code with a future guest
+
+The root flake currently defines only the macOS host. When an ARM64
+NixOS guest exists, keep its host module under `nixos/mini-k8s/` and give
+it separate SSH and age identities. Move platform-independent modules to
+`shared/` once both hosts need them. Use the same root lockfile and keep
+user identity, trust decisions and activation steps specific to each host.
+Keep encrypted deployment configuration and public recipients in the
+private infrastructure repository. See [portable observability configuration](OBSERVABILITY.md#reuse-in-a-guest).

@@ -35,7 +35,7 @@ actually restarts the protection job, reasserts the restrictions and checks
 that unrelated commands and additional arguments are denied.
 
 ```sh
-bash mac-mini/verify-admin.sh --live </dev/null
+bash mac-mini/tests/verify-admin.sh --live </dev/null
 ```
 
 Add `--reapply` to also rerun the current system activation when a service
@@ -44,7 +44,7 @@ reload is acceptable. Neither test proves offsite connectivity. See the
 backups continue to run without additional root privileges. Configure the
 backup destination and verify a restore before enabling the scheduled job.
 
-To revoke delegation, remove the permissions module import from remote.nix
+To revoke delegation, remove the permissions module import from [the remote module](../modules/remote.nix)
 and its build and replay hooks from bootstrap.sh in a reviewed change.
 Activate that generation with normal admin authorization. Check that the
 old helper is absent from the active sudo policy and no longer works with

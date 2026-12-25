@@ -11,8 +11,11 @@ nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
 "${nix_cmd[@]}" develop --no-update-lock-file --command bash -euo pipefail -c '
     [[ $MINI_DEV_SHELL == 1 ]]
     actionlint .github/workflows/mac-mini.yml
-    shellcheck --severity=warning mac-mini/*.sh
-    /bin/bash mac-mini/test-scripts.sh
+    git ls-files -z -- flake.nix "mac-mini/*.nix" | xargs -0 nixfmt --check
+    git ls-files -z -- "mac-mini/*.sh" | xargs -0 shellcheck --severity=warning
+    python3 -IB mac-mini/tests/test-docs.py
+    /bin/bash mac-mini/tests/test-stow.sh
+    /bin/bash mac-mini/tests/test-provisioning.sh
 '
 "${nix_cmd[@]}" flake check --no-update-lock-file
 build() {
@@ -21,8 +24,8 @@ build() {
 system=$(build system)
 profile=$(build developer)
 account=$("${nix_cmd[@]}" eval --raw --no-update-lock-file .#darwinConfigurations.mac-mini.config.system.primaryUser)
-/bin/bash mac-mini/verify-build.sh "$system" "$account" "$revision"
-/bin/bash mac-mini/test-developer.sh "$profile"
+/bin/bash mac-mini/tests/verify-build.sh "$system" "$account" "$revision"
+/bin/bash mac-mini/tests/test-developer.sh "$profile"
 git diff --exit-code --quiet HEAD --
 [[ $(git rev-parse HEAD) == "$revision" ]]
 printf 'Verified %s\nSystem %s\nProfile %s\n' "$revision" "$system" "$profile"

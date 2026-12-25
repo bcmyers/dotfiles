@@ -1,7 +1,7 @@
 { pkgs, username, ... }:
 let
   python = pkgs.python3.withPackages (p: [ p.websockets ]);
-  src = ./codex;
+  src = ../services/codex;
   monitor = pkgs.runCommand "mac-mini-codex" { } ''
     ${python}/bin/python -IB ${src}/test.py
     mkdir -p "$out/bin"
@@ -28,7 +28,11 @@ in
     serviceConfig = {
       Label = "org.nixos.mac-mini-codex";
       UserName = username;
-      ProgramArguments = [ "/bin/sh" "-c" "/bin/wait4path /nix/store && exec ${monitor}/bin/mac-mini-codex watch" ];
+      ProgramArguments = [
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path /nix/store && exec ${monitor}/bin/mac-mini-codex watch"
+      ];
       RunAtLoad = true;
       StartInterval = 30;
       AbandonProcessGroup = true;
@@ -37,7 +41,10 @@ in
   # Keep GUI operations inside the desktop session. Reuse the original job.
   launchd.user.agents.mac-mini-chatgpt.serviceConfig = {
     Label = "org.nixos.mac-mini-chatgpt";
-    ProgramArguments = [ "${monitor}/bin/mac-mini-codex" "desktop" ];
+    ProgramArguments = [
+      "${monitor}/bin/mac-mini-codex"
+      "desktop"
+    ];
     RunAtLoad = true;
     StartInterval = 30;
     LimitLoadToSessionType = "Aqua";

@@ -53,7 +53,7 @@ cd "$repo"
 [[ $(git rev-parse --show-toplevel) == "$repo" && $(git rev-parse HEAD) == "$rev" && -z $(git status --porcelain) ]] ||
     die "Review the existing checkout. Expected a clean tree at $rev."
 cmp "$script" mac-mini/first-boot.sh || die "Use the script from the same revision"
-bash mac-mini/test-scripts.sh
+bash mac-mini/tests/test-provisioning.sh
 if [[ $2 == --prepare ]]; then
     if command -v nix >/dev/null || [[ -r $profile ]]; then
         bash mac-mini/bootstrap.sh --build
@@ -68,7 +68,7 @@ require_admin() {
 [[ $batch == yes || -t 0 ]] || die "Interactive Terminal required"
 if ! command -v nix >/dev/null && [[ ! -r $profile ]]; then
     [[ ! -e /nix && ! -L /nix && ! -e /etc/nix ]] || die "Inspect existing Nix installation"
-    bash mac-mini/check-volume.sh "${3:-}"
+    bash mac-mini/scripts/provisioning/check-volume.sh "${3:-}"
     if [[ $batch == yes ]]; then
         # Upstream --yes can accept cleanup prompts. Only use on a fresh host.
         volumes=$(diskutil apfs list) || die "Cannot inspect APFS"
@@ -82,7 +82,7 @@ if ! command -v nix >/dev/null && [[ ! -r $profile ]]; then
         require_admin
     fi
     work=$(mktemp -d)
-    bash mac-mini/extract-nix.sh "$cache/$nix_dist.tar.xz" "$work"
+    bash mac-mini/scripts/provisioning/extract-nix.sh "$cache/$nix_dist.tar.xz" "$work"
     if [[ $batch == yes ]]; then
         NIX_BECOME='/usr/bin/sudo -n' /bin/sh "$work/$nix_dist/install" --daemon --yes --no-channel-add
     else

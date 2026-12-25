@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   home.stateVersion = "26.11";
   home.activation.prepareDeveloperWorkspace = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
@@ -60,7 +65,7 @@
   home.packages = with pkgs; [
     age
     sops
-    (writeShellScriptBin "mac-mini-identity" (builtins.readFile ./identity.sh))
+    (writeShellScriptBin "mac-mini-identity" (builtins.readFile ./scripts/identity.sh))
     gh
     htop
     ripgrep

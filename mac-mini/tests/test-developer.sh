@@ -3,7 +3,7 @@
 set -euo pipefail
 hm=${1:?Supply a built Home Manager generation}
 [[ -x "$hm/home-path/bin/mac-mini-identity" ]] || exit 1
-repo=$(cd "$(dirname "$0")/.." && pwd -P)
+repo=$(cd "$(dirname "$0")/../.." && pwd -P)
 nix_bin=$(command -v nix)
 tmp=$(mktemp -d)
 tmp=$(cd "$tmp" && pwd -P)

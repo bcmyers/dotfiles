@@ -6,15 +6,19 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - 'mac-mini/**'
-      - 'shared/**'
+      - 'README.md'
+      - 'justfile'
+      - 'gpg-*/**'
       - '.github/workflows/mac-mini.yml'
   push:
-    branches: [master, codex/mac-mini-integration]
+    branches: [master]
     paths:
       - 'flake.nix'
       - 'flake.lock'
       - 'mac-mini/**'
-      - 'shared/**'
+      - 'README.md'
+      - 'justfile'
+      - 'gpg-*/**'
       - '.github/workflows/mac-mini.yml'
   workflow_dispatch:
 
@@ -27,7 +31,7 @@ concurrency:
 
 jobs:
   darwin:
-    name: Build and test Apple silicon
+    name: Build and test on Apple silicon
     runs-on: macos-15
     timeout-minutes: 45
     steps:

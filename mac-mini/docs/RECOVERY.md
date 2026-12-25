@@ -1,9 +1,7 @@
 # Manual recovery and acceptance checklist
 
-**Objective:** a replacement or erased Mac that can be brought online with
-under an hour of active setup time. Record elapsed active setup separately
-from network downloads, macOS installation and large data restoration. That
-is a goal, not a measured baseline or a guarantee.
+Allow time for macOS installation, downloads and data restoration. Track
+hands-on setup time separately against the one-hour target.
 
 Use a fresh test machine or recoverable installation to exercise this guide.
 Never erase a working machine just to test it. Keep this checklist, the
@@ -11,12 +9,13 @@ reviewed repository revision, and non-secret service inventory somewhere
 accessible when the mini is offline. Keep recovery codes, keys and credentials
 in a separate protected password manager / encrypted offline copy.
 
-## 1. First boot with Colette
+## 1. First boot
 
-After Setup Assistant, install ChatGPT, sign in and connect Colette on the
-mini. Colette runs preparation. No GitHub login is needed. Review the full
-commit ID from the PR, including the installer pins and flake lock, before
-substituting it below. Use an absolute path for the downloaded script.
+After Setup Assistant, install ChatGPT, sign in and connect Codex on the
+mini. The public repository needs no GitHub login for preparation. Choose
+the full commit ID of the reviewed release, inspect its installer pins and
+flake lock, and substitute that ID below. Use an absolute path for the
+downloaded script.
 
 ```sh
 rev=REVIEWED_40_CHARACTER_COMMIT
@@ -35,14 +34,15 @@ builds if Nix is available. It leaves existing checkouts in place. Inspect
 any mismatch before switching revisions. A Git stub in /usr/bin alone is
 insufficient. A macOS update requiring restart is a separate decision.
 
-For a clean detached checkout from the earlier trial, fetch the new
-reviewed revision first. Keep a changed checkout intact for review.
+For an existing checkout, fetch the reviewed commit and verify its ID.
+Keep any local changes intact for review.
 
 ```sh
 rev=REVIEWED_40_CHARACTER_COMMIT
 cd "$HOME/dotfiles" &&
   test -z "$(git status --porcelain)" &&
-  git fetch origin mac-mini-nix-baseline &&
+  git fetch origin "$rev" &&
+  test "$(git rev-parse FETCH_HEAD)" = "$rev" &&
   git switch --detach "$rev"
 ```
 
@@ -87,22 +87,19 @@ cd "$HOME/dotfiles" &&
 Keep ChatGPT installed independently so Homebrew never replaces the live
 connection. Do not log out or restart during remote provisioning. Treat
 security changes, remote access, cloud credentials and backups as separate
-decisions. The native trial at `b12544a` passed both preparation
-paths. An inherited umask of 077 left the unpacked Nix distribution
-readable only by its owner. The first profile build failed because the
-build user could not read the Nix package. The extraction helper now sets
-022 inside the private staging directory, independent of the caller's mask.
+decisions.
+
+### Interrupted Nix installation
 
 If the installer stops after creating the volume, leave it in place.
-Check the last installer error, `ls -ld /nix/store/*-nix-2.36.1`, the
-default profile and the daemon before proceeding. On the trial machine,
-only the 54 root-owned package directories from the checksum-verified
-distribution needed their archive read and execute permissions restored.
-The pinned installer's default profile, configuration and daemon steps
-then completed. Never change permissions across the entire store.
-Once the daemon works, rerun preparation to build, then use the install
-entry point to finish missing prerequisites. Check the draft PR for
-subsequent test results.
+Check the last error, `ls -ld /nix/store/*-nix-2.36.1`, the default profile
+and the daemon. A restrictive umask can prevent the build user from
+reading the extracted packages. The extraction helper sets umask 022
+inside a private staging directory. For a partial installation, compare
+the affected paths with the checksum-verified archive before repairing
+any permissions. Never change permissions across the entire store.
+Once the daemon works, rerun preparation and then the install command
+to finish missing prerequisites.
 
 ### Provisioning after explicit approval
 
@@ -243,17 +240,17 @@ the only working remote path.
 
 ## 3. Data, secrets and opt-in backups
 
-Nix recreates configuration, not user data. For every database or persistent
+Restore user data separately from the Nix configuration. For every database or persistent
 service, choose its data directory, consistency strategy, credential owner,
 restore order and acceptance test. Back up application-supported database
 dumps or quiesced data, not just live database files. Keep at least one copy
 separate from the machine and one independently recoverable key/password.
 
 Restore credentials from a trusted encrypted password manager or offline
-recovery bundle to owner-only paths. A future private encrypted SOPS/age
-repository can automate suitable file-based secrets; keep its decryption key
-independently recoverable, and validate how each app consumes secrets before
-deploying. Apple account sessions/Keychain consent may still be manual.
+recovery bundle to owner-only paths. See [developer access](DEVELOPER.md)
+for GitHub keys, SSH signing and SOPS recipients. Keep a separate recovery
+key and test decryption before using encrypted secrets in any service.
+Apple account sessions and Keychain consent may still require sign-in.
 Do not store private paths, secret plaintext, environment tokens or even
 encrypted recovery bundles in this public repo; do not put plaintext in the
 Nix store. Do not automatically enable any remote backup destination until

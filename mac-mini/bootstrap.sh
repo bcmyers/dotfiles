@@ -10,7 +10,7 @@ Usage: mac-mini/bootstrap.sh [--build | --apply LOCAL_HOSTNAME]
   --build   Evaluate and build the pinned system without activating (default).
   --apply   Build, confirm the named Mac mini, then activate interactively.
 Prerequisites: macOS setup, command-line tools, Nix; Homebrew for activation.
-See mac-mini/RECOVERY.md for the interactive prerequisites.
+See mac-mini/docs/RECOVERY.md for the interactive prerequisites.
 EOF
 }
 
@@ -41,7 +41,7 @@ model=$(system_profiler SPHardwareDataType -json | plutil -extract SPHardwareDat
 host=$(scutil --get LocalHostName)
 if [[ "$mode" == apply ]]; then
     [[ "$host" == "$expected" ]] || die "Hostname does not match $expected"
-    [[ -x /opt/homebrew/bin/brew ]] || die "Install Apple-silicon Homebrew first (RECOVERY.md)"
+    [[ -x /opt/homebrew/bin/brew ]] || die "Install Apple-silicon Homebrew first (mac-mini/docs/RECOVERY.md)"
     [[ -n "$approved" || -t 0 ]] || die "Activation needs an interactive terminal"
     for client in /Applications/Tailscale.app "$HOME/Applications/Tailscale.app" \
         /opt/homebrew/bin/tailscaled /usr/local/bin/tailscaled; do
@@ -57,7 +57,7 @@ xcode-select -p >/dev/null 2>&1 || die "Install the Xcode command-line tools fir
 
 if ! command -v nix >/dev/null 2>&1; then
     profile=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
-    [[ -r "$profile" ]] || die "Install Nix using the supported installer (RECOVERY.md)"
+    [[ -r "$profile" ]] || die "Install Nix using the supported installer (mac-mini/docs/RECOVERY.md)"
     set +u
     # shellcheck disable=SC1090
     . "$profile"
@@ -84,7 +84,7 @@ configured_user=$("${nix_cmd[@]}" eval --raw --no-update-lock-file .#darwinConfi
 printf 'Building %s at %s on %s (no activation yet).\n' "$repo" "$revision" "$host"
 "${nix_cmd[@]}" flake check --no-build --no-update-lock-file
 out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#darwinConfigurations.mac-mini.system)
-/bin/bash mac-mini/verify-build.sh "$out" "$configured_user" "$revision"
+/bin/bash mac-mini/tests/verify-build.sh "$out" "$configured_user" "$revision"
 printf 'Built %s\n' "$out"
 [[ "$mode" == apply ]] || exit 0
 
@@ -121,4 +121,4 @@ fi
 # Use nix-darwin's switch mechanism so the system profile and generations remain
 # consistent. The clean, unchanged flake and lockfile select the tested inputs.
 "${sudo_cmd[@]}" "$out/sw/bin/darwin-rebuild" switch --flake "$repo#mac-mini" --no-update-lock-file
-printf 'Activation completed. Run mac-mini-verify after a fresh login and finish RECOVERY.md.\n'
+printf 'Activation completed. Run mac-mini-verify after a fresh login and finish mac-mini/docs/RECOVERY.md.\n'

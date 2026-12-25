@@ -2,20 +2,16 @@
 # Offline checks of platform/argument guards and the opt-in backup wrapper.
 # No sudo, networking, Nix activation or real backups are used.
 set -euo pipefail
-cd "$(dirname "$0")"
-bash -n first-boot.sh
-bash -n check-volume.sh
-bash -n desktop-guard.sh
-bash -n chrome-extension.sh
-bash -n identity.sh
-bash -n test-developer.sh
-bash identity.sh --help >/dev/null
+cd "$(dirname "$0")/.."
+# Include nested helpers and new scripts without keeping a second file list.
+git ls-files -z -- '*.sh' | xargs -0 -n 1 /bin/bash -n
+bash scripts/identity.sh --help >/dev/null
 python3 -IB - <<'PY'
 import runpy
 from pathlib import Path
 import subprocess
 
-rules = runpy.run_path("desktop-peers.py")["rules"]
+rules = runpy.run_path("scripts/remote/desktop-peers.py")["rules"]
 me = dict(UserID=1, Online=True, TailscaleIPs=["100.64.0.1", "fd7a:115c:a1e0::1"])
 peer = dict(UserID=1, TailscaleIPs=["100.64.0.2", "fd7a:115c:a1e0::2"])
 net = dict(BackendState="Running", Self=me, Peer={"peer": peer})
@@ -41,15 +37,13 @@ for value in ("192.168.2.2", "100.64.0.2/10", "fd7a:115c:a1e0::2%en0"):
     except ValueError:
         continue
     raise AssertionError("Accepted unexpected address")
-deny = Path("desktop.pf").read_text()
+deny = Path("scripts/remote/desktop.pf").read_text()
 assert "on ! lo0 proto udp from any to any port 5900:5902 " in deny
 if Path("/sbin/pfctl").exists():
     subprocess.run(["/sbin/pfctl", "-qnf", "-"], input="\n".join(expected + [deny]), text=True, check=True)
 PY
-bash -n sharing-members.sh
-bash -n admin-root.sh
-for script in bootstrap.sh verify.sh browser.sh backup.sh access.sh enable-remote.sh remote-status.sh verify-admin.sh; do
-    bash -n "$script"
+for script in bootstrap.sh scripts/{verify,backup}.sh scripts/browser/browser.sh \
+    scripts/remote/{access,enable-remote,remote-status}.sh tests/verify-admin.sh; do
     bash "$script" --help >/dev/null
 done
 
@@ -61,7 +55,7 @@ mkdir -p "$tmp/archive/store/example/bin" "$tmp/stage"
 echo test > "$tmp/archive/store/example/bin/nix"
 chmod 755 "$tmp/archive/store/example" "$tmp/archive/store/example/bin" "$tmp/archive/store/example/bin/nix"
 tar -cJf "$tmp/nix.tar.xz" -C "$tmp/archive" store
-(umask 077; bash extract-nix.sh "$tmp/nix.tar.xz" "$tmp/stage")
+(umask 077; bash scripts/provisioning/extract-nix.sh "$tmp/nix.tar.xz" "$tmp/stage")
 for path in example example/bin example/bin/nix; do
     [[ -n $(find "$tmp/stage/store/$path" -prune -perm 0755 -print) ]]
 done
@@ -144,7 +138,7 @@ expect_failure() {
     fi
 }
 
-sed -n '/^allowed_sockets() /,/^}/p' desktop-guard.sh > "$tmp/listeners.sh"
+sed -n '/^allowed_sockets() /,/^}/p' scripts/remote/desktop-guard.sh > "$tmp/listeners.sh"
 # shellcheck disable=SC1091
 source "$tmp/listeners.sh"
 listeners=$'p1\nclaunchd\np123\nc.tailscaled-wrapped\np888\ncscreensharingd'
@@ -152,8 +146,8 @@ allowed_sockets 123 <<< "$listeners"
 expect_failure allowed_sockets 999 <<< "$listeners"
 expect_failure allowed_sockets 123 <<< "$listeners"$'\np999\ncother'
 # Only exercise the read-only update path with synthetic launchd and lsof data.
-expect_failure bash browser.sh unknown
-expect_failure bash browser.sh set-default extra
+expect_failure bash scripts/browser/browser.sh unknown
+expect_failure bash scripts/browser/browser.sh set-default extra
 chrome_test() (
     export account=testuser
     plutil() {
@@ -169,7 +163,7 @@ chrome_test() (
         echo "n/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/$MOCK_RUNNING/Google Chrome Framework"
     }
     export -f plutil launchctl pgrep lsof
-    bash browser.sh updates
+    bash scripts/browser/browser.sh updates
 )
 MOCK_RUNNING=150.0.1.2 chrome_test >/dev/null
 MOCK_RUNNING=149.0.1.0 expect_failure chrome_test
@@ -198,39 +192,39 @@ MOCK_RUNNING=150.0.1.2 MOCK_UPDATER=unrelated expect_failure chrome_test
     }
     export -f stat install
     target="$library/Application Support/Google/Chrome/External Extensions/$extensionId.json"
-    expect_failure bash chrome-extension.sh check
+    expect_failure bash scripts/browser/chrome-extension.sh check
     [[ ! -e "$library/Application Support/Google" ]]
-    MOCK_DIR=0:0:757 expect_failure bash chrome-extension.sh install
-    MOCK_DIR=501:0:755 expect_failure bash chrome-extension.sh install
-    MOCK_DIR=0:20:755 expect_failure bash chrome-extension.sh install
-    bash chrome-extension.sh install
-    bash chrome-extension.sh install
-    bash chrome-extension.sh check
+    MOCK_DIR=0:0:757 expect_failure bash scripts/browser/chrome-extension.sh install
+    MOCK_DIR=501:0:755 expect_failure bash scripts/browser/chrome-extension.sh install
+    MOCK_DIR=0:20:755 expect_failure bash scripts/browser/chrome-extension.sh install
+    bash scripts/browser/chrome-extension.sh install
+    bash scripts/browser/chrome-extension.sh install
+    bash scripts/browser/chrome-extension.sh check
     cmp "$manifest" "$target"
-    MOCK_FILE=0:2 expect_failure bash chrome-extension.sh install
+    MOCK_FILE=0:2 expect_failure bash scripts/browser/chrome-extension.sh install
     echo '{}' > "$target"
-    expect_failure bash chrome-extension.sh check
+    expect_failure bash scripts/browser/chrome-extension.sh check
     mv "$target" "$tmp/other.json"
     ln -s "$tmp/other.json" "$target"
-    expect_failure bash chrome-extension.sh install
+    expect_failure bash scripts/browser/chrome-extension.sh install
     [[ $(cat "$tmp/other.json") == '{}' ]]
     mv "$target" "$tmp/link.json"
-    bash chrome-extension.sh install
-    bash chrome-extension.sh check
+    bash scripts/browser/chrome-extension.sh install
+    bash scripts/browser/chrome-extension.sh check
     mv "$library/Application Support/Google" "$tmp/Google"
     ln -s "$tmp/Google" "$library/Application Support/Google"
-    expect_failure bash chrome-extension.sh check
-    expect_failure bash chrome-extension.sh install
+    expect_failure bash scripts/browser/chrome-extension.sh check
+    expect_failure bash scripts/browser/chrome-extension.sh install
 ) >/dev/null
 
-expect_failure bash enable-remote.sh --approved bad.name
-expect_failure bash enable-remote.sh --unapproved test
-expect_failure bash access.sh name "bad.name"
-expect_failure bash access.sh ssh extra
-expect_failure bash access.sh guard # mocked laptop
+expect_failure bash scripts/remote/enable-remote.sh --approved bad.name
+expect_failure bash scripts/remote/enable-remote.sh --unapproved test
+expect_failure bash scripts/remote/access.sh name "bad.name"
+expect_failure bash scripts/remote/access.sh ssh extra
+expect_failure bash scripts/remote/access.sh guard # mocked laptop
 if command -v jq >/dev/null; then
     # Exercise only the migration functions with a fake Serve backend.
-    sed -n '/^routes() /,/^}/p' desktop-guard.sh > "$tmp/migrate.sh"
+    sed -n '/^routes() /,/^}/p' scripts/remote/desktop-guard.sh > "$tmp/migrate.sh"
     # shellcheck disable=SC2034,SC2329 # Used by the sourced migration functions
     try_migration() (
         json=jq
@@ -266,7 +260,7 @@ EOF
 EOF
     check_policy() {
         jq "$1" "$tmp/netmap.json" |
-          jq -e --arg user testuser --slurpfile status "$tmp/status.json" -f ssh-policy.jq >/dev/null
+          jq -e --arg user testuser --slurpfile status "$tmp/status.json" -f scripts/remote/ssh-policy.jq >/dev/null
     }
     check_policy '.'
     expect_failure check_policy '.SSHPolicy.rules=[]'
@@ -278,18 +272,18 @@ EOF
 fi
 expect_failure bash first-boot.sh invalid --install
 expect_failure bash first-boot.sh 0000000000000000000000000000000000000000 --prepare --allow-filevault-off
-MOCK_FV='FileVault is On.' bash check-volume.sh
-expect_failure env MOCK_FV='FileVault is Off.' bash check-volume.sh
-MOCK_FV='FileVault is Off.' bash check-volume.sh --allow-filevault-off >/dev/null
-expect_failure env MOCK_FV='Unknown' bash check-volume.sh --allow-filevault-off
-expect_failure env MOCK_FV='FileVault is Off.' MOCK_FV_RC=1 bash check-volume.sh --allow-filevault-off
+MOCK_FV='FileVault is On.' bash scripts/provisioning/check-volume.sh
+expect_failure env MOCK_FV='FileVault is Off.' bash scripts/provisioning/check-volume.sh
+MOCK_FV='FileVault is Off.' bash scripts/provisioning/check-volume.sh --allow-filevault-off >/dev/null
+expect_failure env MOCK_FV='Unknown' bash scripts/provisioning/check-volume.sh --allow-filevault-off
+expect_failure env MOCK_FV='FileVault is Off.' MOCK_FV_RC=1 bash scripts/provisioning/check-volume.sh --allow-filevault-off
 expect_failure bash first-boot.sh invalid --install-approved
-expect_failure bash verify-admin.sh --live extra
-expect_failure bash verify-admin.sh --build
-expect_failure bash verify-admin.sh --build /tmp
+expect_failure bash tests/verify-admin.sh --live extra
+expect_failure bash tests/verify-admin.sh --build
+expect_failure bash tests/verify-admin.sh --build /tmp
 expect_failure bash bootstrap.sh --ensure-approved test-mini
 expect_failure bash bootstrap.sh --ensure-approved test-mini invalid
-expect_failure bash remote-status.sh invalid.name
+expect_failure bash scripts/remote/remote-status.sh invalid.name
 expect_failure bash bootstrap.sh --apply-approved test-mini
 expect_failure bash bootstrap.sh --apply-approved test-mini invalid
 expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply-approved invalid-host 0000000000000000000000000000000000000000
@@ -298,35 +292,35 @@ expect_failure bash bootstrap.sh --build # laptop guard
 expect_failure env MOCK_MODEL="Mac mini" bash bootstrap.sh --apply invalid-host
 expect_failure env MOCK_UID=0 MOCK_MODEL="Mac mini" bash bootstrap.sh --build
 expect_failure env MOCK_OS=Linux bash bootstrap.sh --build
-expect_failure bash verify.sh
+expect_failure bash scripts/verify.sh
 if command -v jq >/dev/null; then
     (
         export MOCK_MODEL="Mac mini"
         export MOCK_ICLOUD='{"Desktop":true,"Documents":true}'
-        expect_failure bash verify.sh --icloud # missing directories
+        expect_failure bash scripts/verify.sh --icloud # missing directories
         mkdir "$HOME/Desktop" "$HOME/Documents"
-        bash verify.sh --icloud >/dev/null
-        expect_failure env MOCK_ICLOUD_RC=1 bash verify.sh --icloud
-        expect_failure env MOCK_ICLOUD='{}' bash verify.sh --icloud
-        expect_failure env MOCK_UID=0 bash verify.sh --icloud
+        bash scripts/verify.sh --icloud >/dev/null
+        expect_failure env MOCK_ICLOUD_RC=1 bash scripts/verify.sh --icloud
+        expect_failure env MOCK_ICLOUD='{}' bash scripts/verify.sh --icloud
+        expect_failure env MOCK_UID=0 bash scripts/verify.sh --icloud
         for key in Desktop Documents; do
-            expect_failure env MOCK_ICLOUD="$(jq -c --arg key "$key" '.[$key] = false' <<< "$MOCK_ICLOUD")" bash verify.sh --icloud
+            expect_failure env MOCK_ICLOUD="$(jq -c --arg key "$key" '.[$key] = false' <<< "$MOCK_ICLOUD")" bash scripts/verify.sh --icloud
         done
         cloud="$HOME/Library/Mobile Documents/com~apple~CloudDocs"
         mkdir -p "$cloud"
         ln -s "$HOME/Desktop" "$cloud/Desktop"
-        expect_failure bash verify.sh --icloud
+        expect_failure bash scripts/verify.sh --icloud
     )
-    MOCK_MODEL="Mac mini" bash verify.sh --tailscale >/dev/null
-    expect_failure env MOCK_MODEL="Mac mini" MOCK_JOB=waiting bash verify.sh --tailscale
-    expect_failure env MOCK_MODEL="Mac mini" MOCK_STATE=NeedsLogin bash verify.sh --tailscale
-    expect_failure env MOCK_MODEL="Mac mini" MOCK_ONLINE=false bash verify.sh --tailscale
+    MOCK_MODEL="Mac mini" bash scripts/verify.sh --tailscale >/dev/null
+    expect_failure env MOCK_MODEL="Mac mini" MOCK_JOB=waiting bash scripts/verify.sh --tailscale
+    expect_failure env MOCK_MODEL="Mac mini" MOCK_STATE=NeedsLogin bash scripts/verify.sh --tailscale
+    expect_failure env MOCK_MODEL="Mac mini" MOCK_ONLINE=false bash scripts/verify.sh --tailscale
 else
     echo "Skipping Tailscale JSON tests until jq is available"
 fi
-expect_failure env MOCK_OS=Linux bash backup.sh backup
-expect_failure bash backup.sh backup
-bash backup.sh scheduled # no opt-in marker, no connection
+expect_failure env MOCK_OS=Linux bash scripts/backup.sh backup
+expect_failure bash scripts/backup.sh backup
+bash scripts/backup.sh scheduled # no opt-in marker, no connection
 [[ ! -e "$MOCK_LOG" ]]
 
 config="$HOME/.config/mac-mini/backup"
@@ -336,12 +330,12 @@ printf 'unused@example.invalid:/test\n' > "$config/repository"
 printf 'dummy-password\n' > "$config/password"
 printf '/nonexistent-test-path-should-fail\n' > "$config/paths"
 chmod 600 "$config/"*
-expect_failure bash backup.sh backup
+expect_failure bash scripts/backup.sh backup
 [[ ! -e "$MOCK_LOG" ]]
 printf '%s\n' "$HOME" > "$config/paths"
-expect_failure env MOCK_MODE=644 bash backup.sh backup
+expect_failure env MOCK_MODE=644 bash scripts/backup.sh backup
 [[ ! -e "$MOCK_LOG" ]]
-bash backup.sh dry-run
+bash scripts/backup.sh dry-run
 grep -qx -- '--dry-run' "$MOCK_LOG"
 grep -qx -- '--files-from-verbatim' "$MOCK_LOG"
 grep -qxF -- "$config" "$MOCK_LOG"
@@ -349,10 +343,10 @@ grep -qxF -- "$config" "$MOCK_LOG"
 if grep -Eq 'dummy-password|example.invalid' "$MOCK_LOG"; then exit 1; fi
 touch "$config/enabled"
 # Invoke as the executable so the scheduler's recursive invocation is tested.
-./backup.sh scheduled
-bash backup.sh status >/dev/null
+./scripts/backup.sh scheduled
+bash scripts/backup.sh status >/dev/null
 grep -qx 'exit_code=0' "$config/last-run"
-expect_failure env MOCK_RESTIC_RC=3 ./backup.sh scheduled
-expect_failure bash backup.sh status
+expect_failure env MOCK_RESTIC_RC=3 ./scripts/backup.sh scheduled
+expect_failure bash scripts/backup.sh status
 grep -qx 'exit_code=3' "$config/last-run"
 printf 'Offline provisioning script tests passed.\n'

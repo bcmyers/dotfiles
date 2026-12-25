@@ -1,7 +1,12 @@
-{ lib, pkgs, username, ... }:
+{
+  lib,
+  pkgs,
+  username,
+  ...
+}:
 let
-  src = ./observability;
-  plugins = import ./observability/plugins.nix { inherit pkgs; };
+  src = ../services/observability;
+  plugins = import ../services/observability/plugins.nix { inherit pkgs; };
   config = "${src}/config";
   observe = pkgs.runCommand "mac-mini-observe" { } ''
     export HOME="$TMPDIR" GOMAXPROCS=2
@@ -23,24 +28,37 @@ let
     SCRIPT
     chmod +x "$out/bin/mac-mini-observe"
   '';
-  roles = [ "prometheus" "node" "loki" "tempo" "collector" "grafana" "sample" ];
-  job = role: lib.nameValuePair "mini-observe-${role}" {
-    environment = {
-      HOME = "/Users/${username}";
-      USER = username;
-      LOGNAME = username;
-      PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+  roles = [
+    "prometheus"
+    "node"
+    "loki"
+    "tempo"
+    "collector"
+    "grafana"
+    "sample"
+  ];
+  job =
+    role:
+    lib.nameValuePair "mini-observe-${role}" {
+      environment = {
+        HOME = "/Users/${username}";
+        USER = username;
+        LOGNAME = username;
+        PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+      };
+      serviceConfig = {
+        Label = "org.nixos.mini-observe-${role}";
+        UserName = username;
+        ProgramArguments = [
+          "/bin/sh"
+          "-c"
+          "/bin/wait4path /nix/store && exec ${observe}/bin/mac-mini-observe run ${role}"
+        ];
+        RunAtLoad = true;
+        ThrottleInterval = 20;
+      }
+      // (if role == "sample" then { StartInterval = 30; } else { KeepAlive = true; });
     };
-    serviceConfig = {
-      Label = "org.nixos.mini-observe-${role}";
-      UserName = username;
-      ProgramArguments = [
-        "/bin/sh" "-c" "/bin/wait4path /nix/store && exec ${observe}/bin/mac-mini-observe run ${role}"
-      ];
-      RunAtLoad = true;
-      ThrottleInterval = 20;
-    } // (if role == "sample" then { StartInterval = 30; } else { KeepAlive = true; });
-  };
 in
 {
   environment.systemPackages = [ observe ];

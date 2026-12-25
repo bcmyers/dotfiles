@@ -1,7 +1,15 @@
-{ pkgs, username, lib, ... }:
+{
+  pkgs,
+  username,
+  lib,
+  ...
+}:
 let
-  python = pkgs.python3.withPackages (p: [ p.webauthn p.waitress ]);
-  src = ./deploy;
+  python = pkgs.python3.withPackages (p: [
+    p.webauthn
+    p.waitress
+  ]);
+  src = ../services/deploy;
   app = pkgs.runCommand "mac-mini-deploy-service" { } ''
     ${python}/bin/python -IB ${src}/test.py
     mkdir -p "$out/bin"
@@ -21,7 +29,11 @@ in
   environment.systemPackages = [ app ];
   launchd.daemons.mac-mini-deploy.serviceConfig = {
     Label = "org.nixos.mac-mini-deploy";
-    ProgramArguments = [ "/bin/sh" "-c" "/bin/wait4path /nix/store && exec ${app}/bin/mac-mini-deploy serve" ];
+    ProgramArguments = [
+      "/bin/sh"
+      "-c"
+      "/bin/wait4path /nix/store && exec ${app}/bin/mac-mini-deploy serve"
+    ];
     RunAtLoad = true;
     KeepAlive = true;
     ThrottleInterval = 15;
@@ -33,7 +45,10 @@ in
   # Only the privileged broker kicks it off. It consumes one short-lived ticket.
   launchd.daemons.mac-mini-switch.serviceConfig = {
     Label = "org.nixos.mac-mini-switch";
-    ProgramArguments = [ "/run/current-system/sw/bin/mac-mini-deploy" "switch" ];
+    ProgramArguments = [
+      "/run/current-system/sw/bin/mac-mini-deploy"
+      "switch"
+    ];
     StandardErrorPath = "/var/log/mac-mini-switch.log";
   };
 }

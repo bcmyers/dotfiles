@@ -1,27 +1,19 @@
 install: remove-ds-store
     #!/usr/bin/env bash
 
-    # Note: Other useful arguments: -D, --adopt
+    set -euo pipefail
+
+    platform="$(uname -s)-$(uname -m)"
+    case "$platform" in
+        Darwin-arm64) packages=(scripts-macos spotifyd-macos gpg-macos-aarch64) ;;
+        Linux-*)      packages=(gpg-linux scripts-linux) ;;
+        *) echo "Unsupported platform: $platform" >&2; exit 1 ;;
+    esac
 
     mkdir -p ~/.local/bin
-
-    system="$(uname -s)"
-    if [[ $system == "Darwin" ]]; then
-        machine="$(uname -m)"
-        if [[ $machine != "arm64" ]]; then
-            echo "Unsupported platform: $(uname -s)-$(uname -m)"
-            exit 1
-        fi
-        stow -v --target ~ --no-folding scripts-macos
-        stow -v --target ~ --no-folding spotifyd-macos
-        stow -v --target ~ --no-folding gpg-macos-aarch64
-    elif [[ $system == "Linux" ]]; then
-        stow -v --target ~ --no-folding gpg-linux
-        stow -v --target ~ --no-folding scripts-linux
-    else
-        echo "Unsupported platform: $(uname-s)-$(uname -m)"
-        exit 1
-    fi
+    for package in "${packages[@]}"; do
+        stow -v --target ~ --no-folding "$package"
+    done
 
     stow -v --target ~ bash
     stow -v --target ~ --no-folding gpg

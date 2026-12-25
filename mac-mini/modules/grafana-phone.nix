@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  src = ./grafana-phone;
+  src = ../services/grafana-phone;
   python = pkgs.python3.withPackages (p: [ p.aiohttp ]);
   gateway = pkgs.runCommand "mac-mini-grafana-phone" { } ''
     ${python}/bin/python -IB ${src}/test.py
@@ -21,7 +21,9 @@ in
   launchd.daemons.mini-grafana-phone.serviceConfig = {
     Label = "org.nixos.mini-grafana-phone";
     ProgramArguments = [
-      "/bin/sh" "-c" "/bin/wait4path /nix/store && exec ${gateway}/bin/mac-mini-grafana-phone run"
+      "/bin/sh"
+      "-c"
+      "/bin/wait4path /nix/store && exec ${gateway}/bin/mac-mini-grafana-phone run"
     ];
     RunAtLoad = true;
     KeepAlive = true;

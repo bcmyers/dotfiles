@@ -13,37 +13,59 @@
     };
   };
 
-  outputs = { self, nix-darwin, home-manager, ... }:
-  let
-    mini = nix-darwin.lib.darwinSystem {
-      specialArgs = { username = "bcmyers"; };
-      modules = [
-        ./mac-mini/system.nix
-        home-manager.darwinModules.home-manager
-        ({ username, ... }: {
-          system.configurationRevision = self.rev or null;
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.users.${username} = import ./mac-mini/home.nix;
-        })
-      ];
-    };
-    inherit (mini) pkgs;
-    host = pkgs.stdenv.hostPlatform.system;
-  in {
-    darwinConfigurations.mac-mini = mini;
+  outputs =
+    {
+      self,
+      nix-darwin,
+      home-manager,
+      ...
+    }:
+    let
+      username = "bcmyers";
+      mini = nix-darwin.lib.darwinSystem {
+        specialArgs = { inherit username; };
+        modules = [
+          ./mac-mini/system.nix
+          home-manager.darwinModules.home-manager
+          {
+            system.configurationRevision = self.rev or null;
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.users.${username} = import ./mac-mini/home.nix;
+          }
+        ];
+      };
+      inherit (mini) pkgs;
+      system = pkgs.stdenv.hostPlatform.system;
+    in
+    {
+      darwinConfigurations.mac-mini = mini;
 
-    checks.${host} = {
-      system = mini.system;
-      developer = mini.config.home-manager.users.bcmyers.home.activationPackage;
-    };
+      formatter.${system} = pkgs.nixfmt;
 
-    # Work on this repository without activating it or installing user keys.
-    devShells.${host}.default = pkgs.mkShellNoCC {
-      packages = with pkgs; [
-        git git-lfs gh direnv age sops jq python3 shellcheck shfmt actionlint
-      ];
-      MINI_DEV_SHELL = "1";
+      checks.${system} = {
+        system = mini.system;
+        developer = mini.config.home-manager.users.${username}.home.activationPackage;
+      };
+
+      # Work on this repository without activating it or installing user keys.
+      devShells.${system}.default = pkgs.mkShellNoCC {
+        packages = with pkgs; [
+          actionlint
+          age
+          direnv
+          gh
+          git
+          git-lfs
+          jq
+          just
+          nixfmt
+          python3
+          shellcheck
+          shfmt
+          sops
+        ];
+        MINI_DEV_SHELL = "1";
+      };
     };
-  };
 }
