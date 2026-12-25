@@ -1,5 +1,6 @@
 """Disposable COSMIC VM only: real VNC capture, authentication and consent persistence."""
 import shlex
+import time
 from typing import Any, cast
 from PIL import Image, ImageChops, ImageStat
 
@@ -21,19 +22,23 @@ def wait_for_screencast(active):
     machine.wait_until_succeeds(desktop_command(query), timeout=45)
 
 
-def click_vm(x, y):
+def select_vm_display():
     # QMP accepts nested JSON; the driver incorrectly annotates values as str.
     qmp = cast(Any, machine.qmp_client)
     assert qmp is not None
-    # NixOS's default virtual display is 1280x800. Only initial consent uses QMP.
+    # The single output thumbnail is centered in the 1280x800 VM dialog.
+    x, y = 640, 460
     qmp.send("input-send-event", {"events": [
         {"type": "abs", "data": {"axis": "x", "value": round(x * 32767 / 1280)}},
         {"type": "abs", "data": {"axis": "y", "value": round(y * 32767 / 800)}},
     ]})
+    # Give the software compositor separate motion, press and release events.
+    time.sleep(0.5)
     for down in (True, False):
         qmp.send("input-send-event", {"events": [
             {"type": "btn", "data": {"button": "left", "down": down}},
         ]})
+        time.sleep(0.25)
 
 
 def start_sharing():
@@ -74,10 +79,16 @@ with subtest("Approve COSMIC once in the disposable VM"):
     start_sharing()
     machine.wait_for_text("Allow remote control", timeout=60)
     machine.screenshot("first-consent")
-    click_vm(620, 440)
-    machine.sleep(1)
-    click_vm(841, 672)
-    machine.wait_until_succeeds("grep -q '^RestoreToken=.' /home/alice/.local/state/krfbstaterc", timeout=60)
+    select_vm_display()
+    # COSMIC binds Enter to the primary action once a source is selected.
+    # The dialog moves as the preview loads, so avoid a fixed button position.
+    machine.send_key("ret")
+    grant = "/home/alice/.local/state/krfbstaterc"
+    try:
+        machine.wait_until_succeeds(f"test -s {grant} && grep -q '^RestoreToken=.' {grant}", timeout=60)
+    except Exception:
+        machine.log(f"Initial VM dialog after selection: {machine.get_screen_text_variants()}")
+        raise
     wait_for_screencast(True)
 
 with subtest("Password authentication and complete framebuffer"):
