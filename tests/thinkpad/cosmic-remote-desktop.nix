@@ -47,6 +47,8 @@ pkgs.testers.runNixOSTest {
     ''
       krfb = "${krfb}/bin/krfb"
       vncdo = "${vncClient}/bin/vncdo"
+      pw_dump = "${pkgs.lib.getBin pkgs.pipewire}/bin/pw-dump"
+      jq = "${pkgs.lib.getExe pkgs.jq}"
     ''
     + builtins.readFile ./cosmic-vnc.py
   );

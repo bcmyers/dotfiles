@@ -28,10 +28,12 @@ jobs:
             target: aarch64-linux
           - runner: ubuntu-24.04
             target: thinkpad
+          - runner: ubuntu-24.04
+            target: thinkpad-desktop
           # systemd-repart maps a user namespace for the boot fixture.
           # The 24.04 runner rejects that operation inside the Nix build.
           - runner: ubuntu-22.04
-            target: thinkpad-vms
+            target: thinkpad-boot
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -48,12 +50,19 @@ jobs:
         run: |
           nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
             .#checks.x86_64-linux.thinkpad .#checks.x86_64-linux.disko-test
-      - name: Exercise Secure Boot, TPM recovery and COSMIC in disposable VMs
-        if: matrix.target == 'thinkpad-vms'
+      - name: Verify Secure Boot and TPM recovery in a disposable VM
+        if: matrix.target == 'thinkpad-boot'
         run: |
-          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 --keep-going \
-            .#checks.x86_64-linux.thinkpad-boot .#checks.x86_64-linux.cosmic-remote-desktop \
-            .#checks.x86_64-linux.cosmic-vnc
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
+            .#checks.x86_64-linux.thinkpad-boot
+      - name: Test COSMIC permissions and desktop reconnection in disposable VMs
+        if: matrix.target == 'thinkpad-desktop'
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
+            .#checks.x86_64-linux.cosmic-remote-desktop .#checks.x86_64-linux.cosmic-vnc
+      - name: Show the desktop VM log on failure
+        if: failure() && matrix.target == 'thinkpad-desktop'
+        run: nix log .#checks.x86_64-linux.cosmic-vnc
       - name: Evaluate all hosts and ThinkPad VM tests
         if: matrix.target == 'x86_64-linux'
         run: nix flake check --all-systems --no-build --no-update-lock-file

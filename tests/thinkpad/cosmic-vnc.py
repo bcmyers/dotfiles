@@ -4,9 +4,21 @@ from typing import Any, cast
 from PIL import Image, ImageChops, ImageStat
 
 
-def desktop(command):
+def desktop_command(command):
     env = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
-    return machine.succeed("su - alice -c " + shlex.quote(env + command))
+    return "su - alice -c " + shlex.quote(env + command)
+
+
+def desktop(command):
+    return machine.succeed(desktop_command(command))
+
+
+def wait_for_screencast(active):
+    # This VM has no webcam. Its only video source is the COSMIC portal.
+    count = 'map(select(.info.props["media.class"] == "Video/Source")) | length'
+    expected = "== 1" if active else "== 0"
+    query = f"{pw_dump} | {jq} -e " + shlex.quote(count + " " + expected)
+    machine.wait_until_succeeds(desktop_command(query), timeout=45)
 
 
 def click_vm(x, y):
@@ -65,7 +77,8 @@ with subtest("Approve COSMIC once in the disposable VM"):
     click_vm(620, 440)
     machine.sleep(1)
     click_vm(841, 672)
-    machine.wait_until_succeeds("test -s /home/alice/.local/state/krfbstaterc", timeout=60)
+    machine.wait_until_succeeds("grep -q '^RestoreToken=.' /home/alice/.local/state/krfbstaterc", timeout=60)
+    wait_for_screencast(True)
 
 with subtest("Password authentication and complete framebuffer"):
     machine.succeed(capture_command("/tmp/wrong-password.png", password="wrongpwd"), timeout=25)
@@ -84,7 +97,9 @@ with subtest("Password authentication and complete framebuffer"):
 
 with subtest("Reconnect after app restart without another approval"):
     desktop("systemctl --user stop krfb-test")
+    wait_for_screencast(False)
     start_sharing()
+    wait_for_screencast(True)
     # A restored grant must deliver a frame without further portal interaction.
     capture("vnc-after-restart")
     restored = Image.open(machine.out_dir / "vnc-after-restart.png").convert("RGB")
