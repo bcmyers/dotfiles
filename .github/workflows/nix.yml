@@ -1,0 +1,56 @@
+name: Nix
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            system: aarch64-darwin
+          - runner: ubuntu-24.04
+            system: x86_64-linux
+          - runner: ubuntu-24.04-arm
+            system: aarch64-linux
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.6/install
+          install_sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
+      - name: Evaluate all hosts and ThinkPad VM tests
+        if: matrix.system == 'x86_64-linux'
+        run: nix flake check --all-systems --no-build --no-update-lock-file
+      - name: Test the ThinkPad updater and swap recovery
+        if: matrix.system == 'x86_64-linux'
+        run: |
+          python3 -IB tests/chatgpt-updater.py
+          python3 -IB tests/thinkpad-swap-resize.py
+      - name: Build the native Linux development environment
+        if: runner.os == 'Linux'
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file \
+            ".#checks.$SYSTEM.work-devbox" ".#checks.$SYSTEM.profiles"
+      - name: Build all Mac profiles and test the mini
+        if: runner.os == 'macOS'
+        run: bash mac-mini/ci.sh

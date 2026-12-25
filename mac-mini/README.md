@@ -1,8 +1,8 @@
 # Mac mini
 
 The [root flake](../flake.nix) builds `darwinConfigurations.mac-mini`
-for Apple silicon. [system.nix](system.nix) defines the host and imports
-the service modules. [home.nix](home.nix) configures the primary user's
+for Apple silicon. [The host module](../hosts/mac-mini/default.nix) defines the host and imports
+the service modules. [home.nix](../hosts/mac-mini/home.nix) configures the primary user's
 shell, Git, SSH and developer tools.
 
 ## Start here
@@ -30,9 +30,8 @@ bash mac-mini/ci.sh
 ./mac-mini/bootstrap.sh --build
 ```
 
-The first command runs the same checks as [GitHub Actions](../.github/workflows/mac-mini.yml)
-on a clean Apple silicon checkout. It builds both the system and user
-profile. The second checks the target hardware and account, then prints
+The first command runs the same checks as [GitHub Actions](../.github/workflows/nix.yml)
+on a clean Apple silicon checkout. It builds all Mac profiles and runs the mini tests. The second checks the target hardware and account, then prints
 the system path for approval. Both commands leave the running system and
 lockfile alone. For the offline provisioning tests alone, run
 `bash mac-mini/tests/test-provisioning.sh`.
@@ -56,16 +55,16 @@ preferences, account access and remote connectivity.
 
 | Directory | Contents |
 | --- | --- |
-| [modules/](modules/) | nix-darwin settings, packages, permissions and launchd jobs by feature |
-| [services/](services/) | Codex monitor, deployment service, Grafana phone gateway and telemetry code, each with its tests |
+| [modules/darwin](../modules/darwin) | nix-darwin settings, packages, permissions and launchd jobs by feature |
+| [pkgs/mac-mini](../pkgs/mac-mini) | Codex monitor, deployment service, Grafana phone gateway and telemetry code, each with its tests |
 | [scripts/](scripts/) | Local commands and helpers for provisioning, Chrome and remote access |
-| [vscode/](vscode/) | Pinned client and server extensions, setup and tests |
+| [pkgs/vscode](../pkgs/vscode) | Pinned client and server extensions, setup and tests |
 | [tests/](tests/) | Build checks, isolated integration tests and opt-in live diagnostics |
 | [docs/](docs/) | Operating procedures and manual approvals |
 
 ## Desktop and data
 
-[Desktop settings](modules/desktop.nix) replace the pinned Dock apps and
+[Desktop settings](../modules/darwin/desktop.nix) replace the pinned Dock apps and
 clear Dock shortcuts. The wallpaper applies at GUI login. Run
 `mac-mini-accessibility` as the primary user without sudo. If macOS blocks
 the writes, open System Settings → Accessibility, enable Reduce Motion and

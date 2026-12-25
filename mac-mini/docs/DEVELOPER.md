@@ -50,13 +50,13 @@ with `nix develop --no-update-lock-file`. To use it in a reviewed project under
 that project's `.envrc`. Projects with their own flake can use `use flake`.
 Never put credentials in a flake, shell hook or tracked environment file.
 
-Format Nix files with `nix fmt flake.nix mac-mini/*.nix mac-mini/modules/*.nix mac-mini/vscode/*.nix`.
-Run `bash mac-mini/ci.sh` from a clean commit. The [GitHub Actions workflow](../../.github/workflows/mac-mini.yml)
+Format Nix files with `nix fmt`.
+Run `bash mac-mini/ci.sh` from a clean commit. The [GitHub Actions workflow](../../.github/workflows/nix.yml)
 runs the same checks on an Apple silicon runner for relevant pull requests
 and pushes to `master`. It needs no deployment secrets
 and never activates the configuration. It checks the workflow and shell
 scripts, exercises the offline provisioning tests and runs `nix flake check`
-to build both outputs. CI and bootstrap share the checks for the revision,
+to build the mini, personal Mac and work Mac profiles. CI and bootstrap share the checks for the revision,
 launchd jobs, access controls and generated commands. Tests use a temporary
 home for automatic direnv loading, signed commits, an LFS round trip and
 two independent SOPS recipients. A third key must fail to decrypt.
@@ -73,7 +73,7 @@ To exercise the generated Home Manager files without touching real keys, run
 
 ```sh
 hm=$(nix build --no-link --print-out-paths --no-update-lock-file \
-  .#checks.aarch64-darwin.developer)
+  .#checks.aarch64-darwin.mac-mini-home)
 bash mac-mini/tests/test-developer.sh "$hm"
 ```
 

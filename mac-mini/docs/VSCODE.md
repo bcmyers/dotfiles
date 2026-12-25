@@ -4,7 +4,7 @@ Use VS Code on the MacBook to edit `/Users/bcmyers/dotfiles` on the mini.
 Both machines need Tailscale. The mini already provides
 [private SSH](REMOTE-ACCESS.md). Leave macOS Remote Login off.
 
-The two commands below use the [same pinned manifest](../vscode/default.nix)
+The two commands below use the [same pinned manifest](../../pkgs/vscode/default.nix)
 and root lockfile. Run each as your regular user on the indicated machine.
 They use the existing Microsoft VS Code installation and its default profile.
 Microsoft supplies a matching server on first connection. The app and server

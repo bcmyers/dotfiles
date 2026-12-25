@@ -18,7 +18,7 @@ The phone uses the Grafana Viewer role. There is no Grafana password or
 extra Face ID prompt for reading a dashboard. Deployment approvals still
 require a verified passkey assertion on the original origin.
 
-- The [Nix module](../modules/grafana-phone.nix) runs a separate system job. It waits
+- The [Nix module](../../modules/darwin/grafana-phone.nix) runs a separate system job. It waits
   for the existing pairing and a valid approval route on port 443. The
   supervisor opens a root-only Unix socket and starts a foreground
   [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
@@ -52,7 +52,7 @@ require a verified passkey assertion on the original origin.
 
 ## Install and test
 
-The mini flake imports [observability.nix](../modules/observability.nix). Use the
+The mini flake imports [observability.nix](../../modules/darwin/observability.nix). Use the
 normal [bootstrap](../README.md) and [phone approval](DEPLOY.md) process.
 The build validates the service configurations, health adapter, dashboard
 references and launchd plists. No installer, container runtime, Grafana
@@ -123,12 +123,12 @@ Avoid running older binaries against incompatible database formats.
 
 ## Reuse in a guest
 
-The [configuration files](../services/observability/config), [dashboard JSON](../services/observability/dashboards)
-and [Grafana provisioning](../services/observability/provisioning) are plain upstream
+The [configuration files](../../pkgs/mac-mini/observability/config), [dashboard JSON](../../pkgs/mac-mini/observability/dashboards)
+and [Grafana provisioning](../../pkgs/mac-mini/observability/provisioning) are plain upstream
 formats. Preserve the data source UIDs and set `MINI_DASHBOARDS` to the
 mounted dashboard directory. Keep a private, writable working directory
 per service. Use the corresponding Grafana distribution's bundled data
-sources. The [plugin package](../services/observability/plugins.nix) fills a gap in the
+sources. The [plugin package](../../pkgs/mac-mini/observability/plugins.nix) fills a gap in the
 pinned Darwin package using only three plugins from the matching
 [Grafana OSS archive](https://grafana.com/api/downloads/grafana/versions/13.3.3).
 

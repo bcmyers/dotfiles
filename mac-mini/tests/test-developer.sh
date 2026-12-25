@@ -27,8 +27,8 @@ for value in one two; do
     [[ "$(direnv exec "$tmp/dev/example" printenv MINI_TEST)" == "$value" ]]
 done
 printf 'use flake "%s" --no-write-lock-file\n' "$repo" > dev/example/.envrc
-unset MINI_DEV_SHELL
-[[ "$(direnv exec "$tmp/dev/example" printenv MINI_DEV_SHELL)" == 1 ]]
+unset DOTFILES_DEV_SHELL
+[[ "$(direnv exec "$tmp/dev/example" printenv DOTFILES_DEV_SHELL)" == 1 ]]
 echo 'export MINI_TEST=unexpected' > dev-other/.envrc
 if direnv exec "$tmp/dev-other" printenv MINI_TEST 2>/dev/null; then exit 1; fi
 mac-mini-identity init Test test@example.invalid >/dev/null 2>&1

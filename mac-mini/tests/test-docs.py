@@ -5,8 +5,9 @@ import subprocess
 from urllib.parse import urlsplit
 
 root = Path(__file__).resolve().parents[2]
-mini = root / "mac-mini"
-guides = [root / "README.md", mini / "README.md", *sorted((mini / "docs").glob("*.md"))]
+guides = [root / path for path in subprocess.check_output(
+    ["git", "-C", str(root), "ls-files", "-z", "--", "*.md"], text=True
+).split("\0") if path]
 for guide in guides:
     text = guide.read_text()
     for href in re.findall(r"\]\(([^)\s]+)\)", text):

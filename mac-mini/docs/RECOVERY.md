@@ -149,7 +149,7 @@ decisions. Run the login-shell checks above after activation.
   offline and private. Review firewall changes before enabling access.
 - [ ] Complete the first-boot commands above. Verify `xcode-select -p`,
   `nix --version` and `/opt/homebrew/bin/brew --version`. Never mix Nix
-  installers or run the legacy Stow installation on the mini.
+  installers. Home Manager owns the mini’s dotfiles.
 - [ ] Run `mac-mini-verify` from a new login. Expected outstanding failures
   until the private access and backup steps below are complete.
 
