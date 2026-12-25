@@ -51,8 +51,9 @@ No CI job activates a configuration on a physical machine.
 | Build, test and operate a machine | [justfile](justfile) · [scripts](scripts) · [tests](tests) · [guides](docs) |
 
 Each [host](hosts) has one `default.nix` entry point. Keep hardware, storage,
-accounts and host-specific choices there. Put reusable behavior in the
-corresponding module and select it from the host. Scripts, guides and
+account selection and the environment profile there. Keep account identity
+and signing in `users/`. Put reusable behavior in the corresponding module
+and select it from the host. Scripts, guides and
 integration tests use the same host name as their directory. For example,
 the mini’s [first boot script](scripts/mac-mini/first-boot.sh) runs its
 [provisioning tests](tests/mac-mini/test-provisioning.sh) as described in

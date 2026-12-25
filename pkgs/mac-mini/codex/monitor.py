@@ -104,7 +104,10 @@ def write(name, data):
 def lock(name):
     CACHE.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (CACHE / (name + ".lock")).open("a") as f:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Maintenance waits for an in-flight launch. Duplicate scheduled
+        # workers still exit immediately instead of queuing another restart.
+        flags = fcntl.LOCK_EX if name == "maintenance" else fcntl.LOCK_EX | fcntl.LOCK_NB
+        fcntl.flock(f, flags)
         yield
 
 
@@ -135,6 +138,19 @@ def broker(args):
         return result
 
 
+def restart(name, last, launch):
+    # A pause may have completed during the probe. Serialize the final check
+    # and spawn with pause/resume, leaving probes and readiness waits outside.
+    with lock("maintenance"):
+        now = int(time.time())
+        if not allowed(last, now):
+            return False
+        attempt(last, now)
+        write(name, last)
+        launch()
+        return True
+
+
 def watch():
     with lock("server"):
         last = read("server")
@@ -144,15 +160,13 @@ def watch():
             time.sleep(2)
             server, auth = probe()
             if server == "absent":
-                attempt(last, now)
-                write("server", last)
                 try:
-                    start_server()
-                    for _ in range(8):
-                        time.sleep(1)
-                        server, auth = probe()
-                        if server != "absent":
-                            break
+                    if restart("server", last, start_server):
+                        for _ in range(8):
+                            time.sleep(1)
+                            server, auth = probe()
+                            if server != "absent":
+                                break
                 except OSError:
                     pass
         if server == "ready" and now - last.get("attempt", 0) >= 120:
@@ -171,11 +185,8 @@ def guard_desktop():
         last = read("desktop")
         now = int(time.time())
         state = desktop()
-        if state == "closed" and allowed(last, now):
-            attempt(last, now)
-            if Path(APP).is_dir():
-                write("desktop", last)
-                sp.run(["/usr/bin/open", "-g", APP], check=True, timeout=12)
+        if state == "closed" and Path(APP).is_dir():
+            restart("desktop", last, lambda: sp.run(["/usr/bin/open", "-g", APP], check=True, timeout=12))
         elif state == "running" and now - last.get("attempt", 0) >= 120 and last.get("delay"):
             last["delay"] = 0
         last["checked"] = now

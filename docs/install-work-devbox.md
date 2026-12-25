@@ -73,7 +73,9 @@ nix --extra-experimental-features 'nix-command flakes' build \
   ".#homeConfigurations.\"${DEVBOX_TARGET}\".activationPackage"
 ```
 
-Then use the guarded activation script from that same checkout. Activate
+Run `./scripts/work-devbox/switch.sh --build-only` to exercise the same
+Home Manager selector without activating. Then use the guarded activation
+script from that same checkout. Activate
 without `sudo`—the shell is already root:
 
 ```console

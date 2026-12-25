@@ -10,6 +10,7 @@ let
       self.homeConfigurations."brian.myers@work-mac".config
     else
       self.homeConfigurations."root@work-devbox-${system}".config;
+  workIdentity = import ../users/brian.myers/identity.nix;
   personal = config: config.home-manager.users.bcmyers;
   editorMatches =
     home: personalPlugins:
@@ -26,6 +27,7 @@ let
   hasSecrets = home: (home.sops.secrets or { }) != { };
 in
 assert !hasSecrets work;
+assert work.programs.git.settings.user == workIdentity.programs.git.settings.user;
 assert editorMatches work false;
 assert work.programs.fish.enable && work.programs.neovim.enable;
 assert
@@ -40,6 +42,7 @@ assert
     && editorMatches (personal laptop) true
     && hasSecrets (personal laptop)
     && (personal laptop).programs.fish.enable
+    && laptop.homebrew.onActivation.cleanup == "none"
     && !laptop.services.tailscale.enable
   else
     work.home.homeDirectory == "/root"

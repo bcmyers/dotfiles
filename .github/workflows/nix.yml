@@ -81,6 +81,7 @@ jobs:
           SYSTEM: ${{ matrix.target }}
         run: |
           ./scripts/work-devbox/build.sh --no-link --print-out-paths --no-update-lock-file
+          NIX_CONFIG='experimental-features =' ./scripts/work-devbox/switch.sh --build-only
           nix build --no-link --print-out-paths --no-update-lock-file ".#checks.$SYSTEM.profiles"
       - name: Build all Mac profiles and test the mini
         if: runner.os == 'macOS'

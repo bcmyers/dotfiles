@@ -12,6 +12,7 @@ let
     ''
       cli=${pkgs.tailscale}/bin/tailscale
       json=${pkgs.jq}/bin/jq
+      repairMembers() { ${members} apply ${lib.escapeShellArg username} "$json"; }
       checkMembers() { ${members} check ${lib.escapeShellArg username} "$json"; }
       peerRules() { ${pkgs.python3}/bin/python3 -IB ${../../scripts/mac-mini/remote/desktop-peers.py} "$cli"; }
     ''
@@ -43,7 +44,6 @@ in
       inherit
         access
         guard
-        members
         rules
         ;
     })

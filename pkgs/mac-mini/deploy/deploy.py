@@ -1,4 +1,5 @@
 """Local control socket, pinned phone gateway and single-use activation worker."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import ctypes
 import fcntl
@@ -181,19 +182,6 @@ def control(args):
         HEALTH.update(info, checked=auth.now())
         return {}
 
-    if args[:1] == ["request"] and len(args) == 2:
-        with transaction() as s:
-            auth.expire(s)
-            require("host" in s and not any(k in s for k in ("pending", "ticket", "running")),
-                    "Check pairing and outstanding requests")
-        target = evaluate(args[1])
-        with transaction() as s:
-            base = selected()
-            auth.request(s, args[1], base, target)
-            old = revision(base)
-            if old and re.fullmatch(REV, old):
-                s["pending"]["fromRev"] = old
-            return auth.status(s)
     with transaction() as s:
         if args == ["cancel"]:
             require("pending" in s, "No waiting request")
@@ -278,9 +266,9 @@ def send(sock, msg):
     sock.sendall(json.dumps(msg).encode() + b"\n")
 
 
-def handle(data, function):
+def handle(function, *args):
     try:
-        return function(json.loads(data))
+        return function(*args)
     except Refused as e:
         return {"error": str(e)}
     except Exception as e:
@@ -288,13 +276,72 @@ def handle(data, function):
         return {"error": "Check the service log (" + type(e).__name__ + ")"}
 
 
-def local(sock):
+class DeploymentRequests:
+    """Only the slow, unprivileged evaluation leaves the broker's event loop."""
+
+    def __init__(self):
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        self.job = None
+
+    def dispatch(self, sock, data):
+        args = json.loads(data)
+        if args == ["cancel"] and self.job is not None:
+            self.cancelled = True
+            return {"result": "Evaluation cancelled"}
+        if not (isinstance(args, list) and len(args) == 2 and args[0] == "request"):
+            return control(args)
+
+        require(self.job is None, "An evaluation is already running")
+        with transaction() as s:
+            auth.expire(s)
+            require("handle" in s and not any(k in s for k in ("pending", "ticket", "running")),
+                    "Check pairing and outstanding requests")
+            self.pairing = s["handle"]
+            self.base = selected()
+        self.rev = args[1]
+        self.cancelled = False
+        self.reply = sock.dup()
+        try:
+            self.job = self.worker.submit(evaluate, self.rev)
+        except Exception:
+            self.reply.close()
+            raise
+        # Hold the original CLI request open while the broker handles other clients.
+        return None
+
+    def publish(self):
+        require(not self.cancelled, "Evaluation cancelled")
+        target = self.job.result()
+        with transaction() as s:
+            require(s.get("handle") == self.pairing and selected() == self.base,
+                    "Pairing or current generation changed during evaluation")
+            auth.request(s, self.rev, self.base, target)
+            old = revision(self.base)
+            if old and re.fullmatch(REV, old):
+                s["pending"]["fromRev"] = old
+            return auth.status(s)
+
+    def poll(self):
+        if self.job is not None and self.job.done():
+            with self.reply:
+                result = handle(self.publish)
+                self.job = None
+                try:
+                    send(self.reply, result)
+                except OSError:
+                    pass  # The caller disconnected. State is available through status.
+
+
+def local(sock, requests):
     with sock:
         sock.settimeout(3)
         uid, gid = ctypes.c_uint(), ctypes.c_uint()
         result = ctypes.CDLL(None).getpeereid(sock.fileno(), ctypes.byref(uid), ctypes.byref(gid))
         if result == 0 and uid.value == pwd.getpwnam(ACCOUNT).pw_uid:
-            send(sock, handle(sock.makefile("rb").readline(512), control))
+            data = sock.makefile("rb").readline(512)
+            reply = handle(requests.dispatch, sock, data)
+            if reply is not None:
+                send(sock, reply)
 
 
 def serve():
@@ -310,17 +357,19 @@ def serve():
     sel = selectors.DefaultSelector()
     sel.register(client, selectors.EVENT_READ)
     sel.register(parent, selectors.EVENT_READ)
+    requests = DeploymentRequests()
     while proc.poll() is None:
-        for key, _ in sel.select(5):
+        requests.poll()
+        for key, _ in sel.select(0.1 if requests.job is not None else 5):
             if key.fileobj is client:
                 try:
-                    local(client.accept()[0])
+                    local(client.accept()[0], requests)
                 except OSError:
                     pass
             else:
                 data = stream.readline(65536)
                 require(data and data.endswith(b"\n"), "Frontend disconnected")
-                send(parent, handle(data, remote))
+                send(parent, handle(lambda: remote(json.loads(data))))
     raise SystemExit("Web service exited")
 
 

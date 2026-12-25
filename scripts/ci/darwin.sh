@@ -16,15 +16,24 @@ nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
     python3 -IB tests/docs.py
     /bin/bash tests/switch-personal-mac.sh
     /bin/bash tests/mac-mini/test-provisioning.sh
+    python3 -IB tests/mac-mini/remote-repair.py
 '
 "${nix_cmd[@]}" flake check --no-update-lock-file
 build() {
     "${nix_cmd[@]}" build --no-link --print-out-paths --no-update-lock-file ".#checks.aarch64-darwin.$1"
 }
+NIX_CONFIG='experimental-features =' ./scripts/work-mac/switch.sh --build-only
 system=$(build mac-mini)
+python3 -IB tests/mac-mini/backup.py "$system/sw/bin"
+laptop=$(build personal-mac)
+python3 -IB tests/darwin-activation.py "$system" "$laptop"
 profile=$(build mac-mini-home)
 laptop_home=$("${nix_cmd[@]}" build --no-link --print-out-paths --no-update-lock-file \
     .#darwinConfigurations.personal-mac.config.home-manager.users.bcmyers.home.path)
+work_home=$(build work-mac)
+laptop_generation=$("${nix_cmd[@]}" build --no-link --print-out-paths --no-update-lock-file \
+    .#darwinConfigurations.personal-mac.config.home-manager.users.bcmyers.home.activationPackage)
+python3 -IB tests/neovim-pins.py "$laptop_home/bin/nvim" "$work_home" "$laptop_generation"
 /bin/bash tests/ssh-tailnet.sh "$laptop_home/bin/dotfiles-ssh-tailnet"
 account=$("${nix_cmd[@]}" eval --raw --no-update-lock-file .#darwinConfigurations.mac-mini.config.system.primaryUser)
 /bin/bash tests/mac-mini/verify-build.sh "$system" "$account" "$revision"

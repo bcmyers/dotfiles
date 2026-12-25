@@ -1,108 +1,5 @@
 --------------------------------------------------------------------------------
--- Pre-plugin globals
---------------------------------------------------------------------------------
-
-vim.g.mapleader = " "
-vim.g.maplocalleader = " "
-
---------------------------------------------------------------------------------
--- Section 1: Bootstrap
---------------------------------------------------------------------------------
-
-vim.pack.add({
-	{
-		src = "https://github.com/catppuccin/nvim",
-		name = "catppuccin",
-		version = "0a5de4da015a175f416d6ef1eda84661623e0500",
-	}, -- 2026-02-15
-	{
-		src = "https://github.com/nvim-treesitter/nvim-treesitter",
-		version = "4d9466677a5ceadef104eaa0fe08d60d91c4e9a7",
-	}, -- 2026-02-14
-	{
-		src = "https://github.com/saghen/blink.cmp",
-		version = "cd79f572971c58784ca72551af29af3a63da9168",
-	}, -- 2026-02-14
-	{
-		src = "https://github.com/nvim-telescope/telescope.nvim",
-		version = "ad7d9580338354ccc136e5b8f0aa4f880434dcdc",
-	}, -- 2026-01-23
-	{
-		src = "https://github.com/nvim-lua/plenary.nvim",
-		version = "b9fd5226c2f76c951fc8ed5923d85e4de065e509",
-	}, -- 2025-07-26
-	{
-		src = "https://github.com/lewis6991/gitsigns.nvim",
-		version = "9f3c6dd7868bcc116e9c1c1929ce063b978fa519",
-	}, -- 2026-02-13
-	{
-		src = "https://github.com/stevearc/conform.nvim",
-		version = "c2526f1cde528a66e086ab1668e996d162c75f4f",
-	}, -- 2026-01-18
-	{
-		src = "https://github.com/folke/which-key.nvim",
-		version = "3aab2147e74890957785941f0c1ad87d0a44c15a",
-	}, -- 2025-10-28
-	{
-		src = "https://github.com/nvim-lualine/lualine.nvim",
-		version = "47f91c416daef12db467145e16bed5bbfe00add8",
-	}, -- 2025-11-23
-	{
-		src = "https://github.com/echasnovski/mini.icons",
-		version = "68c178e0958d95b3977a771f3445429b1bded985",
-	}, -- 2026-02-13
-	{
-		src = "https://github.com/folke/snacks.nvim",
-		version = "9912042fc8bca2209105526ac7534e9a0c2071b2",
-	}, -- 2026-03-01
-	{
-		src = "https://github.com/folke/todo-comments.nvim",
-		version = "31e3c38ce9b29781e4422fc0322eb0a21f4e8668",
-	}, -- 2025-11-10
-	{
-		src = "https://github.com/echasnovski/mini.pairs",
-		version = "4089aa6ea6423e02e1a8326a7a7a00159f6f5e04",
-	}, -- 2026-01-22
-	{
-		src = "https://github.com/j-hui/fidget.nvim",
-		version = "7fa433a83118a70fe24c1ce88d5f0bd3453c0970",
-	}, -- 2026-01-13
-	{
-		src = "https://github.com/cappyzawa/trim.nvim",
-		version = "765360a6f6ac732f4c78c5c694f4b892a55b53ec",
-	}, -- 2025-12-30
-	{
-		src = "https://github.com/saecki/crates.nvim",
-		version = "ac9fa498a9edb96dc3056724ff69d5f40b898453",
-	}, -- 2025-08-23
-}, { load = false, confirm = false })
-
--- Existing plugin checkouts are not moved to changed pins by vim.pack.add.
--- Synchronize only explicit commit pins, before loading any plugin code.
-local installed_plugins = vim.pack.get(nil, { info = false })
-local changed_pins = {}
-for _, plugin in ipairs(installed_plugins) do
-	local pin = plugin.spec.version
-	if plugin.active and type(pin) == "string" and #pin == 40 and pin:match("^%x+$") then
-		-- vim.pack.get().rev reflects the lockfile, not necessarily Git HEAD.
-		local checkout = vim.system({ "git", "-C", plugin.path, "rev-parse", "HEAD" }, { text = true }):wait()
-		assert(checkout.code == 0, "Cannot inspect plugin " .. plugin.spec.name)
-		if vim.trim(checkout.stdout) ~= pin then
-			table.insert(changed_pins, plugin.spec.name)
-		end
-	end
-end
-if #changed_pins > 0 then
-	vim.pack.update(changed_pins, { target = "version", force = true })
-end
-for _, plugin in ipairs(installed_plugins) do
-	if plugin.active then
-		vim.cmd.packadd(plugin.spec.name)
-	end
-end
-
---------------------------------------------------------------------------------
--- Section 2: Options
+-- Options
 --------------------------------------------------------------------------------
 
 -- Line numbers
@@ -183,7 +80,7 @@ vim.filetype.add({
 })
 
 --------------------------------------------------------------------------------
--- Section 3: Colorscheme
+-- Colorscheme
 --------------------------------------------------------------------------------
 
 require("catppuccin").setup({
@@ -209,7 +106,7 @@ require("catppuccin").setup({
 vim.cmd.colorscheme("catppuccin")
 
 --------------------------------------------------------------------------------
--- Section 4: Plugin Configs
+-- Plugin Configs
 --------------------------------------------------------------------------------
 
 -- blink.cmp (completion)
@@ -405,7 +302,7 @@ require("trim").setup({
 require("crates").setup()
 
 --------------------------------------------------------------------------------
--- Section 5: LSP
+-- LSP
 --------------------------------------------------------------------------------
 
 -- Global LSP defaults
@@ -502,7 +399,7 @@ vim.diagnostic.config({
 })
 
 --------------------------------------------------------------------------------
--- Section 6: Keymaps
+-- Keymaps
 --------------------------------------------------------------------------------
 
 local map = vim.keymap.set
@@ -555,7 +452,7 @@ map({ "n", "v" }, "<leader>cf", function()
 end, { desc = "Format" })
 
 --------------------------------------------------------------------------------
--- Section 7: Autocommands
+-- Autocommands
 --------------------------------------------------------------------------------
 
 local augroup = vim.api.nvim_create_augroup

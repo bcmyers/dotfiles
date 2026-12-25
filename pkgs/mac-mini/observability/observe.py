@@ -142,6 +142,13 @@ def span(name, trace, begin, end, parent=None):
 
 
 def sample(verify=False):
+    # Collector failures must not disable local log maintenance.
+    if not verify:
+        for role in SERVICES:
+            log = DATA / role / "service.log"
+            if log.exists() and not log.is_symlink() and log.stat().st_size > 4 * 1024 * 1024:
+                with log.open("r+b") as f:
+                    f.truncate(0)
     start = time.time_ns()
     report = read_health()
     middle = time.time_ns()
@@ -162,11 +169,6 @@ def sample(verify=False):
     message = "Local checks passed" if not failed else "Check " + ", ".join(failed)
     marker = DATA / "sample/last"
     if not verify:
-        for role in SERVICES:
-            log = DATA / role / "service.log"
-            if log.exists() and not log.is_symlink() and log.stat().st_size > 4 * 1024 * 1024:
-                with log.open("r+b") as f:
-                    f.truncate(0)
         if (marker.is_file() and 0 <= time.time() - marker.stat().st_mtime < 300
                 and marker.read_text() == message):
             return

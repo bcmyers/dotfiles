@@ -59,15 +59,8 @@ Codex follows `flake.lock`, just like the other selected development tools.
 It is not updated by npm or the standalone installer, and its startup update
 check is disabled because Nix owns the installed executable.
 
-For an already reviewed repository update:
-
-```console
-git pull --ff-only
-just check
-just build-thinkpad
-just switch-thinkpad
-codex --version
-```
+Follow the [reviewed revision update procedure](install.md#later-updates)
+for the detached checkout, then verify the installed CLI with `codex --version`.
 
 To update, change the Nixpkgs revision in `flake.nix` on a review branch.
 Refresh the lock and check all hosts before committing.

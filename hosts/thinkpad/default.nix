@@ -18,6 +18,7 @@
       ../../modules/home/apps/chatgpt.nix
       ../../modules/home/apps/linux-desktop.nix
       ../../modules/home/apps/rustdesk.nix
+      ../../profiles/workstation.nix
       ../../users/bcmyers
     ];
     home.homeDirectory = "/home/bcmyers";

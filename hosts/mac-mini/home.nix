@@ -56,9 +56,7 @@
     Host *
       ForwardAgent no
   '';
-  home.file.".ssh/github_known_hosts".text = ''
-    github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
-  '';
+  home.file.".ssh/github_known_hosts".source = ../../files/ssh/github-known-hosts;
 
   # Small baseline from the existing dotfiles; install project-specific
   # compilers and language runtimes through each project's own devShell.

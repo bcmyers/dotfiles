@@ -82,10 +82,10 @@ Preserve the private identity and signing records independently of Git.
 
 ## Sharing code with a future guest
 
-The root flake currently defines only the macOS host. When an ARM64
-NixOS guest exists, keep its host module under `nixos/mini-k8s/` and give
-it separate SSH and age identities. Move platform-independent modules to
-`shared/` once both hosts need them. Use the same root lockfile and keep
+Add a future ARM64 guest under `hosts/mini-k8s/` and give it separate
+SSH and age identities. Keep reusable NixOS features in
+[modules/nixos](../../modules/nixos) and platform-independent features in
+[modules/shared](../../modules/shared). Use the same root lockfile and keep
 user identity, trust decisions and activation steps specific to each host.
 Keep encrypted deployment configuration and public recipients in the
 private infrastructure repository. See [portable observability configuration](observability.md#reuse-in-a-guest).

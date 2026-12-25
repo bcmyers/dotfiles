@@ -229,7 +229,8 @@ It boots a disposable COSMIC session, approves the portal through the VM's
 virtual input, checks the saved grant and compares VNC pixels with the
 local display. It restarts Krfb twice. Each time it waits for the old PipeWire
 source to close and requires a new stream and matching frame without another
-approval.
+approval. After the second restart the VNC client clicks a disposable
+Wayland window and types `hello`. The guest verifies both input events.
 Test credentials and software rendering stay in the VM. Screenshots remain in `result-cosmic-vnc`.
 The original portal smoke test remains separately available.
 

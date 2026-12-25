@@ -38,8 +38,7 @@ case $1 in
         done
         die 'Desktop protection job did not complete successfully' ;;
     repair-remote)
-        "$guard" enforce "$rules"
-        "$members" apply "$account" "$json"
+        "$guard" repair "$rules"
         exec "$access" check ;;
     reapply)
         [[ -f $system/activate && ! -L $system/activate &&

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nix supplies checkMembers, peerRules, cli and json from immutable store paths.
+# Nix supplies checkMembers, repairMembers, peerRules, cli and json from immutable store paths.
 # shellcheck disable=SC2154
 # Called as root by launchd. Never flush the main ruleset or toggle PF globally.
 set -euo pipefail
@@ -10,7 +10,7 @@ token=/var/run/org.nixos.mac-mini-desktop.token
 alf=/usr/libexec/ApplicationFirewall/socketfilterfw
 server=/System/Library/CoreServices/RemoteManagement/screensharingd.bundle/Contents/MacOS/screensharingd
 die() { echo "$*" >&2; exit 1; }
-[[ $EUID == 0 && $# == 2 && ( $1 == check || $1 == enforce ) && -r $2 ]] || die "Expected root, check/enforce and rules"
+[[ $EUID == 0 && $# == 2 && ( $1 == check || $1 == enforce || $1 == repair ) && -r $2 ]] || die "Expected root, check/enforce/repair and rules"
 pf() { /sbin/pfctl "$@" 2>/dev/null; }
 enabled() { pf -s info | grep 'Status: Enabled' >/dev/null; }
 # Compare all rules, including their order and addresses, using PF's own printer.
@@ -68,6 +68,7 @@ known_listeners() {
 }
 
 mode=$1
+if [[ $mode == repair ]]; then mode=enforce; fi
 # The socket firewall makes a second decision after PF. On any failed
 # enforcement, reinstate its independent block. Checks never change policy.
 if [[ $mode == enforce ]]; then trap block_server EXIT; fi
@@ -86,6 +87,14 @@ if [[ $mode == enforce ]]; then
 fi
 enabled || die "Screen Sharing packet filter unavailable"
 "$alf" --getglobalstate | grep -qi 'firewall is enabled' || die "Application firewall disabled"
+# Repair the stock group only behind two verified blocks. On any failure
+# keep both in place. The normal checks below still gate all allow rules.
+if [[ $1 == repair ]]; then
+    block_server
+    "$alf" --getappblocked "$server" | grep -qi 'is blocked' || die "Cannot verify desktop block"
+    sync_rules "$deny" || die "Cannot verify deny-only desktop rules"
+    repairMembers
+fi
 # Reject an unrelated service on Apple's port or legacy VNC authentication.
 if [[ -e /Library/Preferences/com.apple.VNCSettings.txt ]] || ! known_listeners || ! checkMembers; then
     sync_rules "$deny" || die "Check desktop packet filter"

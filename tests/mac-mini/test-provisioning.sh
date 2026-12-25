@@ -332,13 +332,18 @@ printf '/nonexistent-test-path-should-fail\n' > "$config/paths"
 chmod 600 "$config/"*
 expect_failure bash scripts/mac-mini/backup.sh backup
 [[ ! -e "$MOCK_LOG" ]]
+for invalid in /. /Users/.. "$config/../backup/password"; do
+    printf '%s\n' "$invalid" > "$config/paths"
+    expect_failure bash scripts/mac-mini/backup.sh backup
+    [[ ! -e "$MOCK_LOG" ]]
+done
 printf '%s\n' "$HOME" > "$config/paths"
 expect_failure env MOCK_MODE=644 bash scripts/mac-mini/backup.sh backup
 [[ ! -e "$MOCK_LOG" ]]
 bash scripts/mac-mini/backup.sh dry-run
 grep -qx -- '--dry-run' "$MOCK_LOG"
 grep -qx -- '--files-from-verbatim' "$MOCK_LOG"
-grep -qxF -- "$config" "$MOCK_LOG"
+grep -qxF -- "$(/usr/bin/readlink -f "$config")" "$MOCK_LOG"
 # Never put the password or repository locator on command line.
 if grep -Eq 'dummy-password|example.invalid' "$MOCK_LOG"; then exit 1; fi
 touch "$config/enabled"

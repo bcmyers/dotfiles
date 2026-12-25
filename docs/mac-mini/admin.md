@@ -9,7 +9,7 @@ stored password or general authorization for a shell.
 | --- | --- |
 | `mac-mini-admin check` | Inspect the live PF rules, application firewall, SSH policy, device name, direct Tailscale desktop policy, local handshake and sharing permissions. |
 | `mac-mini-admin restart-guard` | Run the system desktop protection job again and check its result. This does not restart Tailscale, the Nix daemon or the computer. |
-| `mac-mini-admin repair-remote` | Enforce the configured network restrictions and narrow the stock Screen Sharing group to the primary user. Remove only the matching legacy desktop proxy after firewall verification. No enrollment, SSH enablement or Apple consent. |
+| `mac-mini-admin repair-remote` | Verify that both firewalls block the desktop, narrow the stock Screen Sharing group to the primary user, then recheck the private allow rules. Unexpected members keep the desktop blocked. Remove only the matching legacy desktop proxy after firewall verification. No enrollment, SSH enablement or Apple consent. |
 | `mac-mini-admin reapply` | Execute the immutable activation program only when the selected system profile and running output agree. May reload managed services and run Homebrew and Home Manager under the primary user. |
 
 For a different system output, use [iPhone approval](deploy.md) after

@@ -4,7 +4,10 @@ import io
 import json
 from pathlib import Path
 import secrets
+import socket
 import struct
+import tempfile
+import threading
 import sys
 from unittest.mock import patch
 
@@ -128,3 +131,48 @@ with patch.object(deploy, "transaction") as transaction, patch.object(deploy, "p
     permit.assert_called_once()
     assert "codex" not in s
 print("PASS  Health reports are bounded and separate from the approval state")
+
+
+# Drive the same socket dispatch as the service without root, Nix or any real state.
+with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, "ROOT", Path(tmp)), \
+        patch.object(deploy, "STATE", Path(tmp) / "state.json"), \
+        patch.object(deploy, "selected", return_value="base") as selected, \
+        patch.object(deploy, "revision", return_value=None):
+    requests = deploy.DeploymentRequests()
+    for outcome in ("cancel", "pairing-changed", "switched", "ok"):
+        started, resume = threading.Event(), threading.Event()
+
+        def slow(rev):
+            started.set()
+            assert resume.wait(5)
+            return "target"
+
+        with deploy.transaction() as state:
+            state.clear()
+            state.update(a.pairing(host, "phone", 42), key="test")
+        selected.return_value = "base"
+        request = json.dumps(["request", "a" * 40])
+        with patch.object(deploy, "evaluate", slow):
+            client, server = socket.socketpair()
+            with client, server:
+                client.settimeout(2)
+                assert requests.dispatch(server, request) is None and started.wait(2)
+                denied(requests.dispatch, server, request)
+                assert requests.dispatch(server, json.dumps(["codex-health", info])) == {}
+                assert requests.dispatch(server, '["status"]')["codex"]["server"] == "ready"
+                if outcome == "cancel":
+                    requests.dispatch(server, '["cancel"]')
+                if outcome == "pairing-changed":
+                    with deploy.transaction() as state:
+                        state.update(a.pairing(host, "other", 42))
+                if outcome == "switched":
+                    selected.return_value = "new-base"
+                resume.set()
+                requests.job.result(timeout=2)
+                requests.poll()
+                reply = json.loads(client.recv(8192))
+                assert ("error" in reply) == (outcome != "ok"), reply
+                with deploy.transaction() as state:
+                    assert ("pending" in state) == (outcome == "ok")
+    requests.worker.shutdown()
+print("PASS  Health during evaluation, competing requests, cancellation and stale deployment state")

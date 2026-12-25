@@ -44,6 +44,11 @@ operator can run this without sudo. Retain the build until approval.
 mac-mini-deploy request "$(git rev-parse HEAD)"
 ```
 
+The broker evaluates one published commit at a time while continuing to
+serve health checks. `mac-mini-deploy cancel` during evaluation discards
+the result. Wait for the evaluation to finish before trying another request.
+A change to the paired phone or active system invalidates an in-flight request.
+
 Open the returned private URL in Safari. Review the GitHub changes, full
 commit ID and Nix paths against the build. Tap **Approve with Face ID**.
 The system runs the switch automatically. To decline, dismiss the prompt

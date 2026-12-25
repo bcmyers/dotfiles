@@ -46,11 +46,9 @@ reports a missing scheduled backup until a destination and restore test
 are complete. Test remote access from another device before relying on it.
 
 Keep the previous generation until the new one passes verification.
-View system history without an administrator prompt by running
-`nix profile history --profile /nix/var/nix/profiles/system`. An administrator
-can run `sudo /run/current-system/sw/bin/darwin-rebuild --rollback switch`
-to select the preceding generation. Restore application data separately and
-recheck macOS preferences, account access and remote connectivity.
+Use the [shared macOS rollback procedure](../darwin-rollback.md) to select
+the previous system generation. Keep an independent way back in before
+changing any remote access settings.
 
 ## Source layout
 

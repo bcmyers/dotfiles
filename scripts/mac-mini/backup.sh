@@ -62,17 +62,38 @@ restic_cmd=(restic --repository-file "$config/repository" --password-file "$conf
 case "$action" in
     dry-run|backup)
         private_file "$config/paths"
-        # Paths are literal, absolute, existing files/directories, one per line.
-        count=0
+        # Keep the validated list private and never reopen the user-edited file.
+        private=$(/usr/bin/readlink -f "$config")
+        list=$(mktemp "$config/.validated.XXXXXXXX")
+        trap 'rm -f "$list"' EXIT
         while IFS= read -r path || [[ -n "$path" ]]; do
-            [[ "$path" == /* && "$path" != / && "$path" != "$config" && "$path" != "$config/"* && -e "$path" ]] || die "Invalid or nonexistent backup path"
-            count=$((count + 1))
+            [[ "$path" == /* && -e "$path" ]] || die "Invalid or nonexistent backup path"
+            resolved=$(/usr/bin/readlink -f "$path") || die "Cannot resolve backup path"
+            [[ "$resolved" == /* && "$resolved" != *$'\n'* && "$resolved" -ef "$path" &&
+               ! "$resolved" -ef / ]] || die "Unsafe backup path"
+            # Compare physical identities too, including case-insensitive paths
+            # and macOS data-volume aliases. Keep the exclusion spelling exact.
+            parent=$resolved
+            while [[ "$parent" != / ]]; do
+                [[ ! "$parent" -ef "$private" ]] || die "Private backup configuration"
+                parent=${parent%/*}
+                parent=${parent:-/}
+            done
+            parent=$private
+            while [[ "$parent" != / ]]; do
+                if [[ "$resolved" -ef "$parent" ]]; then resolved=$parent; break; fi
+                parent=${parent%/*}
+                parent=${parent:-/}
+            done
+            printf '%s\n' "$resolved" >> "$list"
         done < "$config/paths"
-        [[ "$count" -gt 0 ]] || die "No approved backup paths"
-        if [[ "$action" == dry-run ]]; then
-            exec "${restic_cmd[@]}" backup --dry-run --exclude "$config" --files-from-verbatim "$config/paths"
-        fi
-        exec "${restic_cmd[@]}" backup --exclude "$config" --files-from-verbatim "$config/paths"
+        [[ -s "$list" ]] || die "No approved backup paths"
+        exec 3< "$list"
+        rm -f "$list"
+        trap - EXIT
+        restic_cmd+=(backup)
+        if [[ "$action" == dry-run ]]; then restic_cmd+=(--dry-run); fi
+        exec "${restic_cmd[@]}" --exclude "$private" --files-from-verbatim - <&3
         ;;
     check) exec "${restic_cmd[@]}" check ;;
     snapshots) exec "${restic_cmd[@]}" snapshots ;;

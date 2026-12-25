@@ -13,10 +13,13 @@ mkdir -p ~/lib
 git clone https://github.com/bcmyers/dotfiles.git ~/lib/dotfiles
 cd ~/lib/dotfiles
 git switch --detach REVIEWED_COMMIT
+./scripts/nix-flake.sh develop --no-update-lock-file
 just build-work-mac
 ```
 
-Review the build before activating it. The target is
+The [development shell](../README.md#work-on-the-configuration) supplies Just.
+To exercise the Home Manager command without switching, run
+`./scripts/work-mac/switch.sh --build-only`. Review the build before activating it. The target is
 `homeConfigurations."brian.myers@work-mac"` and uses `/Users/brian.myers`.
 Replace `REVIEWED_COMMIT` with the full reviewed commit ID.
 

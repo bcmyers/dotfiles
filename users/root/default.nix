@@ -1,8 +1,5 @@
 {
-  imports = [
-    ../../profiles/work-identity.nix
-    ../../profiles/work-devbox.nix
-  ];
+  imports = [ ../brian.myers/identity.nix ];
 
   home = {
     username = "root";

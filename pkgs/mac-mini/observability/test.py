@@ -1,6 +1,8 @@
 """Build-time checks. No user session, network, or live services required."""
 import json
 import sys
+import tempfile
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -42,3 +44,19 @@ assert all(s["parentSpanId"] == spans[0]["spanId"] for s in spans[1:])
 assert log["traceId"] == trace and trace in log["body"]["stringValue"]
 assert {m["name"] for m in metrics} == (set(values) - {"mini_sample_timestamp_seconds"}) | {"mini_test_timestamp_seconds"}
 assert int(metrics[-1]["gauge"]["dataPoints"][0]["asInt"]) == timestamp
+
+with tempfile.TemporaryDirectory() as tmp, patch.object(o, "DATA", Path(tmp)), \
+        patch.object(o, "post", side_effect=OSError("offline")):
+    log = o.DATA / "collector/service.log"
+    log.parent.mkdir()
+    for verify in (True, False, False):
+        with log.open("wb") as stream:
+            stream.truncate(4 * 1024 * 1024 + 1)
+        try:
+            o.sample(verify=verify)
+        except OSError as exc:
+            assert str(exc) == "offline"
+        else:
+            raise AssertionError("expected collector failure")
+        assert log.stat().st_size == (4 * 1024 * 1024 + 1 if verify else 0)
+print("PASS  Repeated collector failures do not prevent log cleanup")

@@ -1,7 +1,6 @@
 {
   access,
   guard,
-  members,
   rules,
 }:
 {
@@ -28,10 +27,7 @@ let
       #!/usr/bin/env -i ${pkgs.bash}/bin/bash
       access=${access}/bin/mac-mini-access
       guard=${guard}
-      members=${members}
       rules=${rules}
-      account=${lib.escapeShellArg username}
-      json=${pkgs.jq}/bin/jq
     ''
     + builtins.readFile ../../scripts/mac-mini/remote/admin-root.sh
   );

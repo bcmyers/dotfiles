@@ -1,14 +1,16 @@
 # Install the personal macOS configuration
 
 This runbook covers the first nix-darwin and Home Manager activation on Brian's
-personal Apple silicon MacBook. The switch helper refuses Mac minis. Routine updates require only `git pull --ff-only`, `just
-check`, `just build-personal-mac`, and `just switch-personal-mac`.
+personal Apple silicon MacBook. The switch helper refuses Mac minis.
+For updates, check out a reviewed commit and repeat the build and switch
+steps below.
 
 ## 1. Build before activating
 
-From the repository:
+From the reviewed checkout, enter the [pinned development shell](../README.md#work-on-the-configuration) for Just and the verification tools.
 
 ```console
+./scripts/nix-flake.sh develop --no-update-lock-file
 just check
 just build-personal-mac
 ```
@@ -19,15 +21,9 @@ Then activate nix-darwin and Home Manager:
 just switch-personal-mac
 ```
 
-Activation installs missing declared Homebrew casks and uninstalls undeclared
-ones with ordinary Homebrew cleanup. It deliberately does not upgrade existing
-casks, so an unavailable vendor download cannot block the rest of the system
-activation. Most declared GUI apps update themselves; run
-`just upgrade-homebrew-casks` when you explicitly want Homebrew to update its
-metadata and upgrade the remaining casks. Application support data is
-preserved because activation does not use `--zap`. Add a cask to
-`hosts/personal-mac/default.nix` before installing it when it should remain on
-the machine.
+Activation installs missing declared casks. It leaves unlisted formulae,
+casks and taps in place. Use `just upgrade-homebrew-casks` for explicit
+upgrades. Check your VPN, editor and login shell before removing anything.
 
 The first activation uses the `home-manager-backup` extension for files that
 would otherwise conflict. Inspect any resulting backup files before removing
@@ -80,8 +76,12 @@ sudo chsh -s /run/current-system/sw/bin/fish bcmyers
 dscacheutil -q user -a name bcmyers
 ```
 
-Only after the account record reports `/run/current-system/sw/bin/fish` should
-the old Homebrew `fish`, `pass`, and `pass-otp` packages be removed.
+Confirm the account record reports `/run/current-system/sw/bin/fish` and
+start a fresh login session. Keep the old session open until the new one
+works. Cleanup is optional. Preview the installed packages with `brew list`
+and check dependents with `brew uses --installed fish pass pass-otp`. Remove
+only individual packages you have verified are no longer needed. Avoid bulk
+cleanup, which can remove unrelated apps and tools.
 
 If `type -a fish` still shows Homebrew ahead of Nix, inspect legacy universal
 path state before changing it:
@@ -125,16 +125,4 @@ file stored them as persistent plaintext and may still exist in backups.
 
 ## 5. Recover or roll back
 
-List the nix-darwin system generations before selecting a rollback:
-
-```console
-sudo /run/current-system/sw/bin/darwin-rebuild --list-generations
-sudo /run/current-system/sw/bin/darwin-rebuild switch --rollback
-```
-
-Open a new terminal after rollback. If the current system path is damaged, use
-the corresponding `darwin-rebuild` executable from a retained generation under
-`/nix/var/nix/profiles/system-*-link/sw/bin/`. Before switching forward again,
-return the repository to a known-good reviewed commit. Individual
-`.home-manager-backup` files can restore pre-activation content, but they do not
-replace a complete nix-darwin generation rollback.
+Follow the [shared macOS rollback procedure](darwin-rollback.md).

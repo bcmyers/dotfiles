@@ -1,8 +1,5 @@
 {
-  imports = [
-    ../../profiles/work-identity.nix
-    ../../profiles/workstation.nix
-  ];
+  imports = [ ./identity.nix ];
 
   home = {
     username = "brian.myers";

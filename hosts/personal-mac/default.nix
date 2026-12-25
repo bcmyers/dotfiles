@@ -15,8 +15,8 @@
   environment.shells = [ pkgs.fish ];
 
   # Homebrew remains the delivery mechanism for self-updating macOS apps that
-  # are intentionally outside the Nix store. Undeclared casks are uninstalled
-  # on activation, but their application support data is preserved.
+  # are intentionally outside the Nix store. An existing login shell or VPN
+  # may still depend on Homebrew during and after the first activation.
   homebrew = {
     enable = true;
     casks = [
@@ -32,9 +32,7 @@
       "slack"
       "whatsapp"
     ];
-    onActivation = {
-      cleanup = "uninstall";
-    };
+    onActivation.cleanup = "none";
   };
 
   home-manager.users.bcmyers = {
@@ -42,6 +40,7 @@
       ../../modules/home/apps/alacritty.nix
       ../../modules/home/apps/darwin.nix
       ../../modules/home/apps/rustdesk.nix
+      ../../profiles/workstation.nix
       ../../users/bcmyers
     ];
     home.homeDirectory = "/Users/bcmyers";

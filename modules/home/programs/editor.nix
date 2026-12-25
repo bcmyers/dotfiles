@@ -6,6 +6,11 @@
 }:
 let
   shared = builtins.fromJSON (builtins.readFile ../../../files/nvim/nvim-pack-lock.json);
+  specs = lib.mapAttrsToList (name: pin: {
+    inherit name;
+    inherit (pin) src;
+    version = pin.rev;
+  }) config.dotfiles.neovim.pluginPins;
   lockfile = pkgs.writeText "nvim-pack-lock.json" (
     builtins.toJSON { plugins = config.dotfiles.neovim.pluginPins; }
   );
@@ -22,7 +27,13 @@ in
     programs.neovim = {
       enable = true;
       defaultEditor = true;
-      initLua = builtins.readFile ../../../files/nvim/init.lua;
+      initLua = ''
+        vim.g.mapleader = " "
+        vim.g.maplocalleader = " "
+        local specs = ${lib.generators.toLua { } specs}
+        assert(loadfile("${../../../files/nvim/plugins.lua}"))(specs)
+      ''
+      + builtins.readFile ../../../files/nvim/init.lua;
       package = pkgs.neovim-unwrapped;
       viAlias = true;
       vimAlias = true;

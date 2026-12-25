@@ -33,6 +33,21 @@ with tempfile.TemporaryDirectory() as tmp:
         m.watch()
         start.assert_not_called()
         (m.CACHE / "paused").unlink()
+        def pause():
+            with patch.object(sys, "argv", ["mac-mini-codex", "pause"]):
+                m.main()
+
+        # Issue the actual pause command during the second confirmation.
+        def confirming():
+            yield missing
+            pause()
+            yield missing
+
+        probe.side_effect = confirming()
+        m.watch()
+        start.assert_not_called()
+        assert m.read("server")["recovery"] == "paused"
+        (m.CACHE / "paused").unlink()
         probe.side_effect = [missing, missing, ready]
         m.watch()
         start.assert_called_once()
@@ -56,6 +71,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 gui.return_value = state
                 m.guard_desktop()
             op.assert_not_called()
+            def closed_during_pause():
+                pause()
+                return "closed"
+
+            gui.side_effect = closed_during_pause
+            m.guard_desktop()
+            op.assert_not_called()
+            (m.CACHE / "paused").unlink()
+            gui.side_effect = None
             gui.return_value = "closed"
             m.guard_desktop()
             m.guard_desktop()

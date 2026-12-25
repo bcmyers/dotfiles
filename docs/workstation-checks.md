@@ -39,11 +39,11 @@ checks for startup errors, waits for all configured syntax parsers, parses a
 Lua buffer, and checks that completion uses its portable Lua matcher. The
 first run requires internet access to download plugins and parsers.
 
-Plugin commits are pinned in `files/nvim/init.lua` and the tracked lockfile.
-On startup, cached checkouts are moved to changed explicit pins before their
-code loads. Home Manager seeds a writable lockfile because Neovim's package
-manager updates it during that synchronization. Keep both tracked files in
-sync when deliberately upgrading plugins.
+Update shared plugin commits in [the tracked lockfile](../files/nvim/nvim-pack-lock.json)
+and personal additions in [the account module](../users/bcmyers/neovim.nix).
+Home Manager generates the complete plugin list and a writable lockfile from
+those pins. [The loader](../files/nvim/plugins.lua) synchronizes cached
+checkouts before loading any plugin, including after a rollback.
 
 The pinned Tree-sitter plugin uses `require("nvim-treesitter").install`;
 the removed `ensure_installed` function caused the initial startup error.

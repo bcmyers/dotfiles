@@ -281,7 +281,10 @@ chmod 600 repository password paths
 - [ ] Write the approved repository locator to `repository`, the repository
   password to `password`, and one approved **absolute literal path per line**
   to `paths`. No comments, globs, blank lines or root filesystem; list only
-  files/directories you intend to back up. The wrapper excludes the credentials directory; do not add it to the path list. Verify actual path ownership and consent.
+  files and directories you intend to back up. The wrapper resolves aliases,
+  rejects the filesystem root and private configuration, and gives restic
+  the validated physical paths. It excludes the credentials directory even
+  when backing up the whole home. Check the resolved paths before proceeding.
 - [ ] For a genuinely new empty repository only, initialize deliberately using
   `restic --repository-file "$HOME/.config/mac-mini/backup/repository" --password-file "$HOME/.config/mac-mini/backup/password" init`.
   For an existing repository do not initialize again; verify credentials and
