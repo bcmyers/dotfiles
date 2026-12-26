@@ -14,15 +14,18 @@ launcher and mini tools can be installed independently of system activation.
    may lack access to that login keychain. Use SSH Git remotes for unattended
    fetch and push. Do not export a session token or use plaintext fallback.
 2. Run `mac-mini-identity init "Your Name" verified-email` with your verified Git
-   author address, then `mac-mini-identity check`. The command creates missing
+   author address. The command creates missing
    passphrase-free Ed25519 credentials for this dedicated machine. It preserves
    existing pairs and refuses mismatches. Both private files must stay mode 600.
    FileVault is currently off. Protect physical access and revoke both keys if
    the machine is lost.
 3. Register `~/.ssh/github_auth.pub` as an authentication key and
    `~/.ssh/github_signing.pub` as a signing key on GitHub. Compare displayed
-   fingerprints. Never upload the files without the `.pub` suffix. Verify
-   access with `git ls-remote` on a private SSH remote, then create and verify
+   fingerprints. Never upload the files without the `.pub` suffix. Run
+   `mac-mini-identity configure-push` and then `mac-mini-identity check`.
+   The first command verifies SSH access before configuring `~/dotfiles` to
+   push over SSH. The bootstrap HTTPS fetch URL stays in place. It preserves
+   custom remotes and explicit push URLs for manual review. Create and verify
    a disposable signed commit using `git verify-commit HEAD`. Review the pinned
    GitHub host key against [GitHub's fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)
    if the server key changes.

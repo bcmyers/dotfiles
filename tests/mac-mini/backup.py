@@ -1,4 +1,5 @@
 """A complete backup and restore in a private, temporary local restic repository."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -43,4 +44,60 @@ with tempfile.TemporaryDirectory() as tmp:
     restored = target / home.relative_to("/")
     assert (restored / data.name).read_text() == "preserved"
     assert not (restored / ".config/mac-mini/backup").exists()
-print("Verified physical path exclusions and a local restic restore.")
+
+    def refused(action):
+        result = subprocess.run(["mac-mini-backup", action], env=env, capture_output=True, timeout=30)
+        assert result.returncode, (action, result.stdout)
+
+    def snapshots():
+        return json.loads(subprocess.check_output([*restic, "snapshots", "--json"], env=env, timeout=30))
+
+    run("mac-mini-backup", "enable-after-restore")
+    refused("status")
+    data.write_text("updated")
+    run("mac-mini-backup", "scheduled")
+    run("mac-mini-backup", "status")
+    assert len(snapshots()) == 2
+    other = root / "unrelated"
+    other.mkdir()
+    (other / "private").write_text("outside the reviewed scope")
+    paths.write_text(str(data) + "\n")
+    for action in ("scheduled", "status", "enable-after-restore"):
+        refused(action)
+    paths.write_text(str(home) + "\n")
+    repository = config / "repository"
+    repository.write_text(str(root / "elsewhere") + "\n")
+    refused("scheduled")
+    refused("status")
+    repository.write_text(str(root / "repo") + "\n")
+    # The private config remains in the same place while a selected root or
+    # its parent is redirected between the manual drill and the next run.
+    parent = home / "Projects"
+    project = parent / "example"
+    project.mkdir(parents=True)
+    (project / "file").write_text("approved")
+    paths.write_text(str(project) + "\n")
+    run("mac-mini-backup", "backup")
+    run("mac-mini-backup", "enable-after-restore")
+    project.rename(home / "original")
+    project.symlink_to(other)
+    refused("scheduled")
+    refused("status")
+    project.unlink()
+    (other / "example").mkdir()
+    parent.rename(home / "moved")
+    parent.symlink_to(other)
+    refused("scheduled")
+    assert len(snapshots()) == 3
+    parent.unlink()
+    (home / "moved").rename(parent)
+    (home / "original").rename(project)
+    (root / "repo").rename(root / "saved")
+    run(*restic, "init")
+    refused("scheduled")
+    refused("status")
+    assert not snapshots()
+    run("mac-mini-backup", "disable")
+    run("mac-mini-backup", "scheduled")
+    refused("status")
+print("Verified restore, exclusions, stable scope, redirects, destination changes and opt-out.")

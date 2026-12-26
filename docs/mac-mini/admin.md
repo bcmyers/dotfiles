@@ -30,16 +30,19 @@ Privilege changes and switching to newly built code require a separate
 verified phone approval or administrator authentication. A mismatch in the system profile or managed job requires
 review and possibly an authenticated switch.
 
-Run this from the checkout as the primary user, without sudo. The live test
-actually restarts the protection job, reasserts the restrictions and checks
-that unrelated commands and additional arguments are denied.
+Run this from the checkout as the primary user, without sudo. The default live test
+checks the current restrictions and confirms unrelated commands and extra
+arguments are denied. It leaves the guard and desktop rules in place.
 
 ```sh
 bash tests/mac-mini/verify-admin.sh --live </dev/null
 ```
 
-Add `--reapply` to also rerun the current system activation when a service
-reload is acceptable. Neither test proves offsite connectivity. See the
+Use `--live --repair` separately to restart the guard and exercise repair.
+**Keep a second way in.** Repair temporarily blocks the desktop even when
+the sharing group is correct. It can interrupt the session you are using.
+Use `--live --reapply` to test current-generation activation only when a
+service reload is acceptable. These tests cannot prove offsite connectivity. See the
 [remote access tests](remote-access.md). Builds, user packages and configured
 backups continue to run without additional root privileges. Configure the
 backup destination and verify a restore before enabling the scheduled job.

@@ -5,7 +5,7 @@ export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin
 die() { echo "$*" >&2; exit 1; }
 account=$(id -un)
 case ${1:-} in
-    --help) echo 'verify-admin.sh --build STORE_OUTPUT [PRIMARY_USER] | --live [--reapply]'; exit 0 ;;
+    --help) echo 'verify-admin.sh --build STORE_OUTPUT [PRIMARY_USER] | --live [--repair|--reapply]'; exit 0 ;;
     --build)
         [[ $# == 2 || $# == 3 ]] || die "Supply the build output"
         out=$2
@@ -13,7 +13,7 @@ case ${1:-} in
         account=${3:-$account}
         ;;
     --live)
-        [[ $# == 1 || ( $# == 2 && $2 == --reapply ) ]] || die "Unexpected arguments"
+        [[ $# == 1 || ( $# == 2 && ( $2 == --repair || $2 == --reapply ) ) ]] || die "Unexpected arguments"
         out=$(readlink -f /run/current-system)
         ;;
     *) die "See --help" ;;
@@ -57,18 +57,20 @@ denied /bin/launchctl print system/com.tailscale.tailscaled
 echo "PASS  Unrelated commands, shell, extra arguments and unknown action denied"
 runs() { launchctl print system/org.nixos.mac-mini-desktop-guard | awk '$1=="runs" {print $3; exit}'; }
 "$client" check
-before=$(runs)
-"$client" restart-guard
-after=$(runs)
-[[ $before =~ ^[0-9]+$ && $after =~ ^[0-9]+$ && $after -gt $before ]] || die "Missing guard run"
-echo "PASS  Desktop guard ran again"
-"$client" repair-remote
+if [[ ${2:-} == --repair ]]; then
+    before=$(runs)
+    "$client" restart-guard
+    after=$(runs)
+    [[ $before =~ ^[0-9]+$ && $after =~ ^[0-9]+$ && $after -gt $before ]] || die "Missing guard run"
+    echo "PASS  Desktop guard ran again"
+    "$client" repair-remote
+fi
 if [[ ${2:-} == --reapply ]]; then
     "$client" reapply
     [[ $(readlink -f /run/current-system) == "$out" &&
        $(readlink -f /nix/var/nix/profiles/system) == "$out" ]] || die "Unexpected generation"
     echo "PASS  Reapplied selected system without changing generation"
 fi
-"$client" check
+if [[ $# == 2 ]]; then "$client" check; fi
 denied /usr/bin/id -u
 echo "PASS  No general passwordless root access"

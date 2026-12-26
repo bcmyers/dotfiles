@@ -46,6 +46,34 @@ if mac-mini-identity init Test test@example.invalid >/dev/null 2>&1; then exit 1
 mv signing.pub .ssh/github_signing.pub
 [[ "$before" == "$(mac-mini-identity check)" ]]
 
+# Real Git remote selection with a local, read-only SSH transport fixture.
+git init -q -b main dotfiles
+https=https://github.com/bcmyers/dotfiles.git
+ssh=git@github.com:bcmyers/dotfiles.git
+git -C dotfiles remote add origin "$https"
+git -C dotfiles commit -q --allow-empty -m fixture
+mkdir transport
+cat > transport/ssh <<'SSH'
+#!/bin/bash
+[[ ${DENY:-} != yes && "$*" == *"git@github.com"* && "$*" == *"git-upload-pack 'bcmyers/dotfiles.git'"* ]] || exit 1
+exec git-upload-pack "$HOME/dotfiles"
+SSH
+chmod +x transport/ssh
+test_push() { PATH="$tmp/transport:$PATH" GIT_SSH_VARIANT=ssh mac-mini-identity "$1" >/dev/null 2>&1; }
+if test_push check || DENY=yes test_push configure-push; then exit 1; fi
+[[ $(git -C dotfiles remote get-url --push origin) == "$https" ]]
+test_push configure-push
+test_push configure-push
+test_push check
+[[ $(git -C dotfiles remote get-url --all origin) == "$https" &&
+   $(git -C dotfiles remote get-url --push --all origin) == "$ssh" ]]
+git -C dotfiles remote set-url --push origin custom
+if test_push configure-push; then exit 1; fi
+[[ $(git -C dotfiles remote get-url --push origin) == custom ]]
+git -C dotfiles remote set-url origin another
+if test_push configure-push; then exit 1; fi
+[[ $(git -C dotfiles remote get-url origin) == another ]]
+
 git init -q -b main sample
 git -C sample lfs track '*.dat'
 printf 'LFS round trip\n' > sample/example.dat

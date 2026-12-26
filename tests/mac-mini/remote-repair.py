@@ -82,3 +82,20 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (root / "pf").read_text().strip() == ("allow\ndeny" if ok else "deny")
         assert bool((root / "edits").read_text()) == (scenario in ("default", "partial"))
 print("Verified default, already restricted, unexpected and partially edited sharing groups.")
+
+# Run the live action selection with inert clients. Only --repair may block.
+verify = Path("tests/mac-mini/verify-admin.sh").read_text()
+actions = verify[verify.index("runs() {"):verify.rindex("denied /usr/bin/id")]
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    (root / "actions").write_text("""
+set -euo pipefail
+client=record
+record() { echo "$1" >> actions.log; }
+launchctl() { echo "runs = $(wc -l < actions.log)"; }
+""" + actions)
+    for args, expected in (([], ["check"]), (["--repair"], ["check", "restart-guard", "repair-remote", "check"])):
+        (root / "actions.log").write_text("")
+        subprocess.run(["/bin/bash", "actions", "--live", *args], cwd=root, check=True, timeout=10)
+        assert (root / "actions.log").read_text().splitlines() == expected
+print("Verified ordinary live checks never restart the guard or repair the desktop.")

@@ -4,9 +4,9 @@ set -euo pipefail
 umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
 case "${1:-}" in
-    --help) echo 'Usage: mac-mini-identity init "Name" verified-email | check'; exit 0 ;;
+    --help) echo 'Usage: mac-mini-identity init "Name" verified-email | configure-push | check'; exit 0 ;;
     init) [[ $# == 3 ]] || die "Provide author name and verified email" ;;
-    check) [[ $# == 1 ]] || die "Unexpected argument" ;;
+    check|configure-push) [[ $# == 1 ]] || die "Unexpected argument" ;;
     *) die "Use --help" ;;
 esac
 [[ "$(uname -s)" == Darwin && "$(id -u)" != 0 ]] || die "Run as the Mac user"
@@ -69,3 +69,27 @@ email=$(git config --file "$identity" user.email)
    "$(git config --global --includes gpg.format)" == ssh ]] || die "Check the managed Git settings"
 printf 'Mac SOPS recipient: '
 age-keygen -y "$age_file"
+
+# First boot clones anonymously, before the SSH key can be registered.
+repo="$HOME/dotfiles"
+https=https://github.com/bcmyers/dotfiles.git
+ssh=git@github.com:bcmyers/dotfiles.git
+if [[ $mode == configure-push || ( $mode == check && -d $repo/.git ) ]]; then
+    cd "$repo"
+    [[ $(git rev-parse --show-toplevel) == "$repo" ]] || die "Review checkout location"
+    origin=$(git remote get-url --all origin)
+    push=$(git remote get-url --push --all origin)
+    if [[ $mode == configure-push ]]; then
+        [[ $origin == "$https" || $origin == "$ssh" ]] || die "Preserving custom fetch URL"
+        if [[ $push != "$ssh" ]]; then
+            [[ $push == "$https" && $origin == "$https" ]] || die "Preserving custom push URL"
+            if git config --get-all remote.origin.pushurl >/dev/null; then die "Preserving explicit push URL"; fi
+        fi
+        # Authenticate noninteractively with the managed SSH host and key settings.
+        GIT_SSH_COMMAND='ssh -o BatchMode=yes -o StrictHostKeyChecking=yes' \
+            git ls-remote --exit-code "$ssh" HEAD >/dev/null
+        if [[ $push != "$ssh" ]]; then git remote set-url --push origin "$ssh"; fi
+    fi
+    [[ $(git remote get-url --push --all origin) == "$ssh" ]] ||
+        die "Review the origin push URL or run mac-mini-identity configure-push"
+fi

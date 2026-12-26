@@ -311,17 +311,24 @@ chmod 600 repository password paths
   nightly 02:00 local-time launchd backup:
 
   ```sh
-  touch "$HOME/.config/mac-mini/backup/enabled"
-  launchctl print "gui/$(id -u)/org.nixos.mac-mini-backup"
+  mac-mini-backup enable-after-restore &&
+  launchctl print "gui/$(id -u)/org.nixos.mac-mini-backup" &&
   launchctl kickstart "gui/$(id -u)/org.nixos.mac-mini-backup"
   ```
+
+  This command confirms your manual restore drill. It requires a successful
+  manual backup of the same physical paths and destination. Each scheduled
+  run also checks the repository identity before sending data. Changing roots,
+  redirecting a parent directory, changing repositories or migrating an old
+  empty marker requires a fresh backup, restore drill and opt-in. Use absolute
+  paths for local repositories. Status checks the current scope locally.
 
   Wait for the job to finish; `mac-mini-backup status` reports its timestamp
   and exit code and fails when stale (over 36 hours) or unsuccessful. The job
   is inert absent the opt-in file, and does not run without a logged-in user
   session. It records no backup file names or repository secrets in its
-  status file. For errors, run the wrapper interactively. Remove the opt-in
-  marker to suspend future scheduled runs; an in-flight run is not cancelled.
+  status file. For errors, run the wrapper interactively. Run `mac-mini-backup disable`
+  to suspend future scheduled runs; an in-flight run is not cancelled.
   Arrange independent freshness/failure monitoring when the machine is live;
   a local check is not an external alert. Review backup destination access,
   capacity and retention periodically.
