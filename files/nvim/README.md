@@ -10,8 +10,9 @@ The work and personal profiles share [init.lua](init.lua) and
 and appends [its configuration](windsurf.lua). Keep hosted editor
 integrations out of the shared files.
 
-To update shared plugins, copy this directory into a temporary Neovim
-configuration, run `:lua vim.pack.update()` there, then review and commit
-the new pins and matching Lua versions. Update Windsurf in the personal
-module and its Lua file separately. Check both profiles with `just check`.
+Follow the [pin update procedure](../../docs/workstation-checks.md#neovim).
+Home Manager generates the specs and lockfile together. The loader verifies
+the actual Git commits before making plugins available. If a fetch fails,
+restore access to the upstream and restart Neovim. Run `just check` and
+`just test-darwin` to check both profiles and the offline update fixture.
 After activation, run [the editor smoke test](../../docs/workstation-checks.md#neovim).
