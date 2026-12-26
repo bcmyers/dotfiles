@@ -37,12 +37,18 @@ binding. Revoking the pairing also disconnects the dashboard gateway.
 ## Normal deployment
 
 Use a clean checkout of a reviewed, published commit on the mini. The
-operator can run this without sudo. Retain the build until approval.
+operator can run this without sudo.
 
 ```sh
-./scripts/mac-mini/bootstrap.sh --build &&
-mac-mini-deploy request "$(git rev-parse HEAD)"
+./scripts/mac-mini/bootstrap.sh --request
 ```
+
+The build command retains the tested system until the broker takes over.
+For the first upgrade from an older broker, leave the command running
+through approval if prompted. The updated broker holds a Nix garbage
+collection root through approval and activation, then releases it on
+completion, cancellation, expiry or failure. A crashed worker needs the
+interrupted-deployment recovery procedure below.
 
 The broker evaluates one published commit at a time while continuing to
 serve health checks. `mac-mini-deploy cancel` during evaluation discards

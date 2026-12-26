@@ -82,17 +82,17 @@ assert "ticket" not in s
 q = dict(action="approve", addr="100.64.0.1", host=host, proto="https", origin=origin, login="owner")
 peer = dict(Node=dict(StableID="phone", User=42), UserProfile=dict(LoginName="owner"))
 with patch.object(deploy, "ts", return_value=json.dumps(peer)):
-    deploy.phone(s, q)
+    deploy.phone(s, q, deploy.lookup(q))
     for field in ("phone", "owner"):
-        denied(deploy.phone, dict(s, **{field: "other"}), q)
+        denied(deploy.phone, dict(s, **{field: "other"}), q, peer)
     for field in ("origin", "host", "proto", "login"):
-        denied(deploy.phone, s, dict(q, **{field: "other"}))
+        denied(deploy.phone, s, dict(q, **{field: "other"}), peer)
     payload = json.dumps(proof).encode()
     env = dict(REQUEST_METHOD="POST", PATH_INFO="/approve", CONTENT_TYPE="application/json",
                HTTP_X_FORWARDED_FOR=q["addr"], HTTP_X_FORWARDED_HOST=host, HTTP_X_FORWARDED_PROTO="https",
                HTTP_TAILSCALE_USER_LOGIN="owner", HTTP_ORIGIN=origin)
     def broker(message):
-        deploy.phone(s, message)
+        deploy.phone(s, message, deploy.lookup(message))
         a.verify(s, message["action"], message["credential"])
         return {}
     def post(headers):
@@ -125,10 +125,9 @@ assert checked["checked"] > 0 and checked["server"] == "ready"
 for invalid in [dict(info, server="<script>"), dict(info, checked=1), {"server": "ready"}, None]:
     denied(deploy.control, ["codex-health", invalid])
 assert deploy.HEALTH == checked
-with patch.object(deploy, "transaction") as transaction, patch.object(deploy, "phone") as permit:
+with patch.object(deploy, "transaction") as transaction, patch.object(deploy, "lookup", return_value=peer):
     transaction.return_value.__enter__.return_value = s
-    assert deploy.remote({"action": "state"})["codex"] == checked
-    permit.assert_called_once()
+    assert deploy.remote(dict(q, action="state"))["codex"] == checked
     assert "codex" not in s
 print("PASS  Health reports are bounded and separate from the approval state")
 
@@ -136,6 +135,7 @@ print("PASS  Health reports are bounded and separate from the approval state")
 # Drive the same socket dispatch as the service without root, Nix or any real state.
 with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, "ROOT", Path(tmp)), \
         patch.object(deploy, "STATE", Path(tmp) / "state.json"), \
+        patch.object(deploy, "GC_ROOT", Path(tmp) / "gc-root"), \
         patch.object(deploy, "selected", return_value="base") as selected, \
         patch.object(deploy, "revision", return_value=None):
     requests = deploy.DeploymentRequests()
@@ -145,7 +145,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, "ROOT", Path(tmp
         def slow(rev):
             started.set()
             assert resume.wait(5)
-            return "target"
+            return "/nix/store/" + "a" * 32 + "-darwin-system-test"
 
         with deploy.transaction() as state:
             state.clear()
@@ -174,5 +174,26 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, "ROOT", Path(tmp
                 assert ("error" in reply) == (outcome != "ok"), reply
                 with deploy.transaction() as state:
                     assert ("pending" in state) == (outcome == "ok")
+                assert deploy.GC_ROOT.is_symlink() == (outcome == "ok")
     requests.worker.shutdown()
+    deploy.control(["cancel"])
+    assert not deploy.GC_ROOT.is_symlink()
+
+    for failure in (False, True):
+        with deploy.transaction() as state:
+            a.request(state, "a" * 40, "base", "/nix/store/" + "a" * 32 + "-darwin-system-test")
+            state["ticket"] = dict(item=state.pop("pending"), until=a.now() + 90)
+
+        def activate(item):
+            assert deploy.GC_ROOT.readlink() == Path(item["output"])
+            if failure:
+                raise a.Refused("Mock activation failed")
+
+        with patch.object(deploy.os, "dup2"), patch.object(deploy, "activate", activate):
+            if failure:
+                denied(deploy.switch)
+            else:
+                deploy.switch()
+        assert not deploy.GC_ROOT.is_symlink()
+        assert deploy.control(["status"])["result"].startswith("Deployment failed" if failure else "Deployed")
 print("PASS  Health during evaluation, competing requests, cancellation and stale deployment state")

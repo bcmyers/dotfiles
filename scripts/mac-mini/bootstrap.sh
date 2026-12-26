@@ -1,13 +1,14 @@
 #!/bin/bash
-# Build first; activation requires explicit consent on the physical mini.
+# Build first. Activation requires local confirmation or a separate phone approval.
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: scripts/mac-mini/bootstrap.sh [--build | --apply LOCAL_HOSTNAME]
+Usage: scripts/mac-mini/bootstrap.sh [--build | --request | --apply LOCAL_HOSTNAME]
   --ensure-approved LOCAL_HOSTNAME REVISION  Skip switching an already active output.
   --apply-approved LOCAL_HOSTNAME REVISION  Use prior approval and nonprompting sudo.
   --build   Evaluate and build the pinned system without activating (default).
+  --request Build and retain the system for one phone approval request.
   --apply   Build, confirm the named Mac mini, then activate interactively.
 Prerequisites: macOS setup, command-line tools, Nix; Homebrew for activation.
 See docs/mac-mini/recovery.md for the interactive prerequisites.
@@ -22,6 +23,7 @@ approved=
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
     ""|--build) [[ $# -le 1 ]] || die "Unexpected arguments" ;;
+    --request) [[ $# == 1 ]] || die "Unexpected arguments"; mode=request ;;
     --apply-approved|--ensure-approved)
         [[ $# -eq 3 && -n "$2" && $3 =~ ^[0-9a-f]{40}$ ]] || die "Supply hostname and reviewed revision"
         mode=apply
@@ -83,9 +85,35 @@ configured_user=$("${nix_cmd[@]}" eval --raw --no-update-lock-file .#darwinConfi
 
 printf 'Building %s at %s on %s (no activation yet).\n' "$repo" "$revision" "$host"
 "${nix_cmd[@]}" flake check --no-build --no-update-lock-file
-out=$("${nix_cmd[@]}" build --no-update-lock-file --no-link --print-out-paths .#darwinConfigurations.mac-mini.system)
+link=(--no-link)
+if [[ $mode == request ]]; then
+    command -v mac-mini-deploy >/dev/null && command -v jq >/dev/null || die "Complete phone setup first"
+    hold=$(mktemp -d)
+    trap 'rm -f "$hold/system"; rmdir "$hold"' EXIT
+    link=(--out-link "$hold/system")
+fi
+out=$("${nix_cmd[@]}" build --no-update-lock-file "${link[@]}" --print-out-paths .#darwinConfigurations.mac-mini.system)
 /bin/bash tests/mac-mini/verify-build.sh "$out" "$configured_user" "$revision"
 printf 'Built %s\n' "$out"
+if [[ $mode == request ]]; then
+    [[ $(readlink "$hold/system") == "$out" ]] || die "Cannot retain the tested build"
+    reply=$(mac-mini-deploy request "$revision")
+    jq -e --arg output "$out" --arg commit "$revision" \
+        '.pending.output == $output and .pending.revision == $commit' <<< "$reply" >/dev/null ||
+        die "Phone request differs from the tested system. Do not approve."
+    printf '%s\n' "$reply"
+    # During the first upgrade the installed broker predates its own GC root.
+    if [[ $(readlink /nix/var/nix/gcroots/mac-mini-deployment || :) != "$out" ]]; then
+        echo 'Keep this command running through the first approval to retain the build.'
+        while :; do
+            status=$(mac-mini-deploy status)
+            if ! jq -e --arg output "$out" \
+                '.pending.output == $output or .result == "Approved. Starting deployment" or .result == "Deploying"' \
+                <<< "$status" >/dev/null; then break; fi
+            sleep 3
+        done
+    fi
+fi
 [[ "$mode" == apply ]] || exit 0
 
 sudo_cmd=(/usr/bin/sudo)

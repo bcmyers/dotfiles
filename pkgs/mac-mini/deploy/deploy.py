@@ -15,6 +15,8 @@ import stat
 import subprocess as sp
 import sys
 import tempfile
+import threading
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import approval as auth
@@ -24,6 +26,7 @@ ROOT = Path("/private/var/db/mac-mini-deploy")
 STATE = ROOT / "state.json"
 WEB = ROOT / "https.sock"
 CONTROL = ROOT / "control.sock"
+GC_ROOT = Path("/nix/var/nix/gcroots/mac-mini-deployment")
 PROFILE = Path("/nix/var/nix/profiles/system")
 ACTIVE = Path("/run/current-system")
 SYSTEM = r"/nix/store/[0-9a-z]{32}-darwin-system-[a-zA-Z0-9._+-]+"
@@ -42,6 +45,26 @@ def init():
     ROOT.chmod(0o711)
 
 
+def retained_output(state):
+    item = state.get("pending") or state.get("ticket", {}).get("item") or state.get("running")
+    return item["output"] if item else None
+
+
+def retain(output):
+    # One fixed, root-owned GC root. Never derive a link name from a request.
+    if output is None:
+        if GC_ROOT.is_symlink():
+            GC_ROOT.unlink()
+        return
+    require(re.fullmatch(SYSTEM, output), "Invalid deployment output")
+    if GC_ROOT.is_symlink() and os.readlink(GC_ROOT) == output:
+        return
+    temporary = GC_ROOT.with_suffix(".new")
+    temporary.unlink(missing_ok=True)
+    temporary.symlink_to(output)
+    os.replace(temporary, GC_ROOT)
+
+
 @contextmanager
 def transaction():
     with (ROOT / "lock").open("a") as lock:
@@ -55,7 +78,31 @@ def transaction():
                 f.write(json.dumps(s).encode())
                 f.flush()
                 os.fsync(f)
-            os.replace(tmp, STATE)
+            old, new = retained_output(before), retained_output(s)
+            # Publish only after installing the root. On teardown persist
+            # consumption first, so an interruption can only leave an extra root.
+            if new and new != old:
+                retain(new)
+            try:
+                os.replace(tmp, STATE)
+            except OSError:
+                if new != old:
+                    retain(old)
+                raise
+            if old and not new:
+                retain(None)
+
+
+def maintain():
+    # Expire even if no phone or CLI reconnects. Reconcile after daemon reload.
+    with transaction() as s:
+        original = retained_output(s)
+        auth.expire(s)
+        if "ticket" in s and s["ticket"]["until"] <= auth.now():
+            del s["ticket"]
+            s["result"] = "Approval expired"
+        if original == retained_output(s):
+            retain(original)
 
 
 def ts(*args):
@@ -103,12 +150,19 @@ def ours(routes, host):
             routes.get("Web") == {host + ":443": {"Handlers": {"/": {"Proxy": "unix:" + str(WEB)}}}})
 
 
-def phone(s, q):
+def check_origin(s, q):
     require(s.get("host") and q["host"] in (s["host"], s["host"] + ":443") and
             q["proto"] == "https" and q["login"])
     if q["action"] in ("pair", "approve"):
         require(q.get("origin") == "https://" + s["host"])
-    peer = json.loads(ts("whois", "--json", str(ipaddress.ip_address(q["addr"]))))
+
+
+def lookup(q):
+    return json.loads(ts("whois", "--json", str(ipaddress.ip_address(q["addr"]))))
+
+
+def phone(s, q, peer):
+    check_origin(s, q)
     node = peer["Node"]
     require(node["StableID"] == s["phone"] and node["User"] == s["owner"] and
             not node.get("Tags") and not node.get("Expired") and
@@ -195,7 +249,13 @@ def control(args):
 def remote(q):
     action = q["action"]
     with transaction() as s:
-        phone(s, q)
+        check_origin(s, q)
+        pairing = s["handle"]
+    # Neither the event loop nor the state lock waits on tailscaled.
+    peer = lookup(q)
+    with transaction() as s:
+        require(s.get("handle") == pairing, "Pairing changed during lookup")
+        phone(s, q, peer)
         if action == "home":
             return {}
         if action == "state":
@@ -277,7 +337,7 @@ def handle(function, *args):
 
 
 class DeploymentRequests:
-    """Only the slow, unprivileged evaluation leaves the broker's event loop."""
+    """One background evaluation at a time, with publication on the control loop."""
 
     def __init__(self):
         self.worker = ThreadPoolExecutor(max_workers=1)
@@ -353,23 +413,39 @@ def serve():
                     pass_fds=files, **unprivileged())
     web.close()
     child.close()
-    stream = parent.makefile("rb")
-    sel = selectors.DefaultSelector()
-    sel.register(client, selectors.EVENT_READ)
-    sel.register(parent, selectors.EVENT_READ)
+    try:
+        broker_loop(client, parent, proc)
+    finally:
+        parent.close()
+        client.close()
+
+
+def relay(parent):
+    # The web frontend already serializes this channel. Keep replies in order
+    # and keep blocking identity lookups and launchctl off the local control loop.
+    with parent.makefile("rb") as stream:
+        while data := stream.readline(65536):
+            require(data.endswith(b"\n"), "Incomplete frontend request")
+            send(parent, handle(lambda: remote(json.loads(data))))
+
+
+def broker_loop(client, parent, proc):
+    frontend = threading.Thread(target=relay, args=(parent,), daemon=True)
+    frontend.start()
     requests = DeploymentRequests()
-    while proc.poll() is None:
-        requests.poll()
-        for key, _ in sel.select(0.1 if requests.job is not None else 5):
-            if key.fileobj is client:
+    next_cleanup = 0
+    with selectors.DefaultSelector() as sel:
+        sel.register(client, selectors.EVENT_READ)
+        while proc.poll() is None and frontend.is_alive():
+            requests.poll()
+            if time.monotonic() >= next_cleanup:
+                maintain()
+                next_cleanup = time.monotonic() + 5
+            if sel.select(0.1 if requests.job is not None else 1):
                 try:
                     local(client.accept()[0], requests)
                 except OSError:
                     pass
-            else:
-                data = stream.readline(65536)
-                require(data and data.endswith(b"\n"), "Frontend disconnected")
-                send(parent, handle(lambda: remote(json.loads(data))))
     raise SystemExit("Web service exited")
 
 

@@ -14,6 +14,7 @@ nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
     git ls-files -z -- "*.nix" | xargs -0 nixfmt --check
     git ls-files -z -- "*.sh" | xargs -0 shellcheck --severity=warning
     python3 -IB tests/docs.py
+    python3 -IB tests/reviewed-revision.py
     /bin/bash tests/switch-personal-mac.sh
     /bin/bash tests/mac-mini/test-provisioning.sh
     python3 -IB tests/mac-mini/remote-repair.py
@@ -25,6 +26,11 @@ build() {
 NIX_CONFIG='experimental-features =' ./scripts/work-mac/switch.sh --build-only
 system=$(build mac-mini)
 python3 -IB tests/mac-mini/backup.py "$system/sw/bin"
+# Use the interpreter and service source from the exact binary under test.
+deploy="$system/sw/bin/mac-mini-deploy"
+python=$(awk '/^exec / {print $2}' "$deploy")
+source_file=$(awk '/^exec / {print $4}' "$deploy")
+"$python" -IB tests/mac-mini/deployment.py "${source_file%/*}"
 laptop=$(build personal-mac)
 python3 -IB tests/darwin-activation.py "$system" "$laptop"
 profile=$(build mac-mini-home)

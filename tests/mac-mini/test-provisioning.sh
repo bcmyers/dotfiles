@@ -127,6 +127,7 @@ EOF
 cat > "$tmp/bin/restic" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$@" >> "$MOCK_LOG"
+if [[ "$*" == *'cat config' ]]; then echo fixture; fi
 exit "${MOCK_RESTIC_RC:-0}"
 EOF
 chmod +x "$tmp/bin/"*
@@ -288,6 +289,7 @@ expect_failure bash scripts/mac-mini/bootstrap.sh --apply-approved test-mini
 expect_failure bash scripts/mac-mini/bootstrap.sh --apply-approved test-mini invalid
 expect_failure env MOCK_MODEL="Mac mini" bash scripts/mac-mini/bootstrap.sh --apply-approved invalid-host 0000000000000000000000000000000000000000
 expect_failure bash scripts/mac-mini/bootstrap.sh --apply
+expect_failure bash scripts/mac-mini/bootstrap.sh --request extra
 expect_failure bash scripts/mac-mini/bootstrap.sh --build # laptop guard
 expect_failure env MOCK_MODEL="Mac mini" bash scripts/mac-mini/bootstrap.sh --apply invalid-host
 expect_failure env MOCK_UID=0 MOCK_MODEL="Mac mini" bash scripts/mac-mini/bootstrap.sh --build
@@ -310,6 +312,62 @@ if command -v jq >/dev/null; then
         mkdir -p "$cloud"
         ln -s "$HOME/Desktop" "$cloud/Desktop"
         expect_failure bash scripts/mac-mini/verify.sh --icloud
+    )
+    # A temporary checkout, builder and broker prove the GC-root handoff.
+    (
+        export MOCK_MODEL="Mac mini" FIXTURE="$tmp/request"
+        mkdir -p "$FIXTURE"/{scripts/mac-mini,tests/mac-mini,bin}
+        sed "s|/nix/var/nix/gcroots/mac-mini-deployment|$FIXTURE/broker-root|" \
+            scripts/mac-mini/bootstrap.sh > "$FIXTURE/scripts/mac-mini/bootstrap.sh"
+        cd "$FIXTURE"
+        export PATH="$FIXTURE/bin:$PATH"
+        touch flake.lock
+        echo '[[ $1 == "$FIXTURE/output" && $2 == testuser ]]' > tests/mac-mini/verify-build.sh
+        cat > bin/nix <<'MOCK'
+#!/bin/bash
+set -eu
+case "$3" in
+    eval) echo testuser ;;
+    flake) exit 0 ;;
+    build)
+        [[ $5 == --out-link ]]
+        ln -s "$FIXTURE/output" "$6"
+        echo "$6" > "$FIXTURE/hold"
+        echo "$FIXTURE/output" ;;
+    *) exit 2 ;;
+esac
+MOCK
+        cat > bin/mac-mini-deploy <<'MOCK'
+#!/bin/bash
+set -eu
+[[ $(readlink "$(cat "$FIXTURE/hold")") == "$FIXTURE/output" ]]
+case "$1" in
+    request)
+        case "$MODE" in
+            fail) exit 1 ;;
+            mismatch) echo '{}'; exit 0 ;;
+            current) ln -s "$FIXTURE/output" "$FIXTURE/broker-root" ;;
+        esac
+        printf '{"pending":{"output":"%s/output","revision":"%s"}}\n' "$FIXTURE" "$2" ;;
+    status) [[ $MODE == legacy ]]; echo '{"result":"Request cancelled"}' ;;
+    *) exit 2 ;;
+esac
+MOCK
+        echo '#!/bin/bash' > bin/xcode-select
+        chmod +x bin/*
+        git init -q
+        git add .
+        git -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid \
+            commit -qm 'Disposable bootstrap'
+        for mode in fail mismatch legacy current; do
+            if MODE=$mode bash scripts/mac-mini/bootstrap.sh --request > log 2>&1; then
+                [[ $mode == current || $mode == legacy ]]
+            else
+                [[ $mode == fail || $mode == mismatch ]] || { cat log; exit 1; }
+            fi
+            [[ -s hold && ! -L $(cat hold) ]]
+        done
+        [[ -L broker-root ]]
     )
     MOCK_MODEL="Mac mini" bash scripts/mac-mini/verify.sh --tailscale >/dev/null
     expect_failure env MOCK_MODEL="Mac mini" MOCK_JOB=waiting bash scripts/mac-mini/verify.sh --tailscale
@@ -347,7 +405,10 @@ grep -qxF -- "$(/usr/bin/readlink -f "$config")" "$MOCK_LOG"
 # Never put the password or repository locator on command line.
 if grep -Eq 'dummy-password|example.invalid' "$MOCK_LOG"; then exit 1; fi
 touch "$config/enabled"
-# Invoke as the executable so the scheduler's recursive invocation is tested.
+expect_failure ./scripts/mac-mini/backup.sh scheduled
+expect_failure ./scripts/mac-mini/backup.sh enable-after-restore
+./scripts/mac-mini/backup.sh backup
+./scripts/mac-mini/backup.sh enable-after-restore
 ./scripts/mac-mini/backup.sh scheduled
 bash scripts/mac-mini/backup.sh status >/dev/null
 grep -qx 'exit_code=0' "$config/last-run"
