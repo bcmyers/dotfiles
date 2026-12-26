@@ -50,6 +50,7 @@ connect-thinkpad-vnc:
 
 check: check-secrets
     python3 -IB tests/docs.py
+    python3 -IB tests/reviewed-revision.py
     ./scripts/nix-flake.sh flake check --all-systems --no-build --no-update-lock-file --print-build-logs
 
 check-secrets:
@@ -76,8 +77,14 @@ format:
 show:
     ./scripts/nix-flake.sh flake show --all-systems
 
-switch-thinkpad:
-    ./scripts/thinkpad/switch.sh
+switch-thinkpad $revision:
+    ./scripts/thinkpad/switch.sh "$revision"
+
+update-thinkpad $revision:
+    ./scripts/thinkpad/switch.sh "$revision" --update
+
+preserve-personal-mac $file:
+    ./scripts/personal-mac/switch.sh --preserve "$file"
 
 switch-personal-mac:
     ./scripts/personal-mac/switch.sh
@@ -85,8 +92,11 @@ switch-personal-mac:
 switch-work-mac:
     ./scripts/work-mac/switch.sh
 
-switch-work-devbox:
-    ./scripts/work-devbox/switch.sh
+switch-work-devbox $revision:
+    ./scripts/work-devbox/switch.sh "$revision"
+
+update-work-devbox $revision:
+    ./scripts/work-devbox/switch.sh "$revision" --update
 
 rust-update:
     rustup update stable

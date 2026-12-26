@@ -22,6 +22,7 @@ esac
 
 if [[ ${1-} == --build-only ]]; then
   [[ $# == 1 ]] || exit 2
+  flake=.
   set -- --no-out-link build
 else
   if [[ "$(id -u)" != "0" || "$(id -un)" != "root" || "${HOME-}" != "/root" ]]; then
@@ -31,25 +32,14 @@ else
 
   export USER=root
 
-  if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
-    echo "switch-work-devbox requires a clean checkout of a reviewed revision" >&2
-    exit 1
-  fi
-
-  if git symbolic-ref --quiet HEAD >/dev/null; then
-    echo "switch-work-devbox requires detached HEAD at a reviewed commit" >&2
-    exit 1
-  fi
-
-  reviewed_revision="$(git rev-parse --verify 'HEAD^{commit}')"
-  if [[ ! "$reviewed_revision" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "could not resolve the reviewed devbox revision" >&2
-    exit 1
-  fi
-
-  printf 'Activating reviewed devbox revision %s\n' "$reviewed_revision"
-  set -- switch "$@"
+  source ./scripts/reviewed-revision.sh
+  prepare_revision "$@"
+  ./scripts/nix-flake.sh build --no-update-lock-file --no-link \
+    "$flake#homeConfigurations.\"$target\".activationPackage"
+  require_revision
+  printf 'Activating reviewed devbox revision %s\n' "$revision"
+  set -- switch
 fi
 
-exec ./scripts/nix-flake.sh run --no-update-lock-file .#home-manager -- \
-  -b home-manager-backup --flake ".#$target" "$@"
+exec ./scripts/nix-flake.sh run --no-update-lock-file "$flake#home-manager" -- \
+  -b home-manager-backup --flake "$flake#$target" "$@"

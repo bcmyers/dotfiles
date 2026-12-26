@@ -37,28 +37,21 @@ and preserve it before retrying:
 
 ```console
 diff -u /etc/bashrc.backup-before-nix /etc/bashrc
-bashrc_backup="/etc/bashrc.before-nix-darwin.$(date +%Y%m%d-%H%M%S)"
-test ! -e "$bashrc_backup"
-sudo mv /etc/bashrc "$bashrc_backup"
-printf 'Preserved the old file at %s\n' "$bashrc_backup"
-just switch-personal-mac
+just preserve-personal-mac bashrc
 ```
 
 If the original installer backup does not exist, inspect `/etc/bashrc`
-directly instead of skipping review. The timestamped destination is checked
-before the move, so retrying this procedure cannot silently overwrite an older
-backup. nix-darwin then owns `/etc/bashrc`.
+directly instead of skipping review. The helper moves the file into a new
+private directory, verifies the move, then retries activation for either
+system file. A failed move stops the switch.
+The `zprofile` command below only archives the file.
 
 A Homebrew Fish installation may also have added `/opt/homebrew/bin/fish` to
 `/etc/shells`. Preserve the old file before letting nix-darwin take ownership:
 
 ```console
 sed -n '1,240p' /etc/shells
-shells_backup="/etc/shells.before-nix-darwin.$(date +%Y%m%d-%H%M%S)"
-test ! -e "$shells_backup"
-sudo mv /etc/shells "$shells_backup"
-printf 'Preserved the old file at %s\n' "$shells_backup"
-just switch-personal-mac
+just preserve-personal-mac shells
 ```
 
 Review any nonstandard shell entries before the move and add entries that must
@@ -102,9 +95,7 @@ name instead of letting every zsh login evaluate Fish syntax:
 
 ```console
 sed -n '1,160p' ~/.zprofile
-zprofile_backup="$HOME/.zprofile.before-nix.$(date +%Y%m%d-%H%M%S)"
-test ! -e "$zprofile_backup"
-mv ~/.zprofile "$zprofile_backup"
+just preserve-personal-mac zprofile
 ```
 
 ## 4. Verify the migrated environment

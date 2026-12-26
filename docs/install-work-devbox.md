@@ -24,89 +24,51 @@ nix --extra-experimental-features 'nix-command flakes' flake metadata \
   'github:NixOS/nixpkgs/nixos-26.11'
 ```
 
-Select the architecture-qualified flake output once for the rest of the
-installation:
-
-```console
-case "$(uname -m)" in
-  x86_64) DEVBOX_SYSTEM=x86_64-linux ;;
-  aarch64|arm64) DEVBOX_SYSTEM=aarch64-linux ;;
-  *) printf 'unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
-esac
-export DEVBOX_TARGET="root@work-devbox-${DEVBOX_SYSTEM}"
-```
-
-The last command is only a capability check. This configuration uses its own
-locked inputs and does not change the devbox's registry or daemon settings.
-
 ## 2. Check out exactly one reviewed Git revision
 
 Choose the full 40-character commit SHA that was reviewed and approved. Do not
 bootstrap root from a branch name: a branch can move between the build and the
-activation. Fetch only that commit, detach the checkout at it, and verify that
+activation. Clone the repository, detach the checkout at it, and verify that
 Git resolved the exact value you supplied:
 
 ```console
-export DOTFILES_REVISION='<full 40-character reviewed commit SHA>'
-test "${#DOTFILES_REVISION}" -eq 40
-
-mkdir -p /root/lib/dotfiles
-cd /root/lib/dotfiles
-git init
-git remote add origin https://github.com/bcmyers/dotfiles.git
-git fetch --depth=1 origin "$DOTFILES_REVISION"
-git switch --detach FETCH_HEAD
-test "$(git rev-parse HEAD)" = "$DOTFILES_REVISION"
+(
+  set -eu
+  revision='<full 40-character reviewed commit SHA>'
+  [[ $revision =~ ^[0-9a-f]{40}$ ]]
+  mkdir -p /root/lib
+  git clone --no-checkout https://github.com/bcmyers/dotfiles.git /root/lib/dotfiles
+  cd /root/lib/dotfiles
+  git switch --detach "$revision"
+  test "$(git rev-parse HEAD)" = "$revision"
+)
 ```
-
-Stop if the final comparison fails. Keep this checkout detached during the
-build and activation so no pull or branch switch can change the source.
 
 ## 3. Build and activate that same checkout
 
-Home Manager itself does not need to be installed globally. Build the local
-activation package first:
+Run `./scripts/work-devbox/switch.sh --build-only` to exercise the Home
+Manager selector without activating. For first activation use the reviewed
+SHA again. No global Home Manager installation is needed.
 
-```console
-nix --extra-experimental-features 'nix-command flakes' build \
-  --no-link \
-  ".#homeConfigurations.\"${DEVBOX_TARGET}\".activationPackage"
+```bash
+cd /root/lib/dotfiles && ./scripts/work-devbox/switch.sh '<full reviewed commit SHA>'
 ```
 
-Run `./scripts/work-devbox/switch.sh --build-only` to exercise the same
-Home Manager selector without activating. Then use the guarded activation
-script from that same checkout. Activate
-without `sudo`—the shell is already root:
-
-```console
-./scripts/work-devbox/switch.sh
-```
-
-Conflicting files receive the `.home-manager-backup` suffix; inspect them
-before removal. The script independently refuses a dirty checkout, an attached
-branch, an unsupported architecture, a non-root user, or a home other than
-`/root`.
+The script checks Linux, the architecture, the root account, `/root` and a
+clean detached checkout. It builds and switches from the same immutable Git
+revision. Inspect any `.home-manager-backup` files before removing them.
 
 ## 4. Update to another reviewed revision
 
-The first activation supplies Just. To update, fetch another reviewed full SHA,
-verify the detached checkout again, and only then build and switch:
+The first activation supplies Just. Run this from the existing checkout.
 
-```console
-cd /root/lib/dotfiles
-export DOTFILES_REVISION='<new full 40-character reviewed commit SHA>'
-test "${#DOTFILES_REVISION}" -eq 40
-git fetch --depth=1 origin "$DOTFILES_REVISION"
-git switch --detach FETCH_HEAD
-test "$(git rev-parse HEAD)" = "$DOTFILES_REVISION"
-just build-work-devbox
-just switch-work-devbox
+```bash
+cd /root/lib/dotfiles && just update-work-devbox '<new full reviewed commit SHA>'
 ```
 
-The build and switch scripts automatically select the x86_64 or ARM target.
-The guarded switch script also refuses to run unless the host is Linux, the
-effective user is named `root`, `USER` can safely be normalized to `root`, and
-the home directory is `/root`.
+The update fetches the exact SHA, verifies the detached checkout and runs
+the reviewed switch script. A failed fetch, check or build stops activation.
+Use `just switch-work-devbox` with the full SHA for an already detached checkout.
 
 ## 5. Shell behavior
 

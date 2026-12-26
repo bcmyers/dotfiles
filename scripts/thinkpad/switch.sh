@@ -22,7 +22,13 @@ if [[ "$(hostname -s)" != "thinkpad" ]]; then
   exit 1
 fi
 
+source ./scripts/reviewed-revision.sh
+prepare_revision "$@"
+just check
+./scripts/nix-flake.sh build --no-update-lock-file --no-link --cores 3 --max-jobs 2 \
+  "$flake#nixosConfigurations.thinkpad.config.system.build.toplevel"
+require_revision
 exec sudo nix \
   --extra-experimental-features "nix-command flakes" \
-  run ".#nixos-rebuild" -- \
-  switch --flake ".#thinkpad" "$@"
+  run --no-update-lock-file "$flake#nixos-rebuild" -- \
+  switch --flake "$flake#thinkpad"

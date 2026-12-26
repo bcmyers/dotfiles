@@ -2,7 +2,7 @@
 
 **A fresh installation erases the selected drive.** For an existing NixOS
 installation, use `just build-thinkpad` and review the result before
-`just switch-thinkpad`. Skip disk setup, key enrollment and data restoration.
+`just switch-thinkpad` with the full reviewed SHA. Skip disk setup, key enrollment and data restoration.
 
 ## Verify a new revision
 
@@ -819,16 +819,11 @@ Do not disable host checking to hide a mismatch.
 Then, in Bash:
 
 ```bash
-cd ~/lib/dotfiles
-just check
-just build-thinkpad
-just switch-thinkpad
-systemctl --failed --no-pager
-sudo sbctl verify
-sudo reboot
+cd ~/lib/dotfiles && just switch-thinkpad '<full reviewed commit SHA>' &&
+  systemctl --failed --no-pager && sudo sbctl verify
 ```
 
-Confirm automatic unlock and Mac SSH still work after the rebuild. Save the
+After reviewing the checks, reboot and confirm automatic unlock and Mac SSH still work. Save the
 working system revision and recovery information on the Mac. Only then retire
 the old Pop!_OS Tailscale entry and old ThinkPad bootstrap-key authorizations.
 
@@ -892,15 +887,12 @@ Your checkout starts at a detached, tested commit. For an already reviewed
 update, use its actual full SHA:
 
 ```bash
-cd ~/lib/dotfiles
-git fetch origin
-read -r -p 'Reviewed update commit SHA: ' reviewed_revision
-[[ "$reviewed_revision" =~ ^[0-9a-f]{40}$ ]] || exit 1
-git switch --detach "$reviewed_revision"
-just check
-just build-thinkpad
-just switch-thinkpad
+cd ~/lib/dotfiles && just update-thinkpad '<full reviewed commit SHA>'
 ```
+
+The script fetches and checks the requested revision, then runs the host
+guards, `just check` and the pinned build before switching. A failed step
+stops the update. Keep the checkout clean and detached for direct switches.
 
 For a new dependency upgrade, make a review branch, run `just update` there,
 then review and build it. Test both `just test-disko` and
