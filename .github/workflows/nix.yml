@@ -1,0 +1,88 @@
+name: Nix
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-darwin
+          - runner: ubuntu-24.04
+            target: x86_64-linux
+          - runner: ubuntu-24.04-arm
+            target: aarch64-linux
+          - runner: ubuntu-24.04
+            target: thinkpad
+          - runner: ubuntu-24.04
+            target: thinkpad-desktop
+          # systemd-repart maps a user namespace for the boot fixture.
+          # The 24.04 runner rejects that operation inside the Nix build.
+          - runner: ubuntu-22.04
+            target: thinkpad-boot
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ matrix.target == 'x86_64-linux' && '0' || '1' }}
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          enable_kvm: ${{ startsWith(matrix.target, 'thinkpad') }}
+          install_url: https://releases.nixos.org/nix/nix-2.35.6/install
+          install_sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
+      - name: Scan the full checkout history and working tree for secrets
+        if: matrix.target == 'x86_64-linux'
+        run: ./scripts/check-secrets.sh
+      - name: Build the ThinkPad and boot its encrypted install in a disposable VM
+        if: matrix.target == 'thinkpad'
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
+            .#checks.x86_64-linux.thinkpad .#checks.x86_64-linux.disko-test
+      - name: Verify Secure Boot and TPM recovery in a disposable VM
+        if: matrix.target == 'thinkpad-boot'
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
+            .#checks.x86_64-linux.thinkpad-boot
+      - name: Test COSMIC permissions and desktop reconnection in disposable VMs
+        if: matrix.target == 'thinkpad-desktop'
+        run: |
+          nix build --no-link --print-out-paths --no-update-lock-file --cores 3 --max-jobs 2 \
+            .#checks.x86_64-linux.cosmic-remote-desktop .#checks.x86_64-linux.cosmic-vnc
+      - name: Show the desktop VM log on failure
+        if: failure() && matrix.target == 'thinkpad-desktop'
+        run: nix log .#checks.x86_64-linux.cosmic-vnc
+      - name: Evaluate all hosts and ThinkPad VM tests
+        if: matrix.target == 'x86_64-linux'
+        run: nix flake check --all-systems --no-build --no-update-lock-file
+      - name: Test the ThinkPad updater and swap recovery
+        if: matrix.target == 'x86_64-linux'
+        run: |
+          python3 -IB tests/chatgpt-updater.py
+          python3 -IB tests/thinkpad/swap-resize.py
+      - name: Build the native Linux development environment
+        if: endsWith(matrix.target, '-linux')
+        env:
+          SYSTEM: ${{ matrix.target }}
+        run: |
+          ./scripts/work-devbox/build.sh --no-link --print-out-paths --no-update-lock-file
+          NIX_CONFIG='experimental-features =' ./scripts/work-devbox/switch.sh --build-only
+          nix build --no-link --print-out-paths --no-update-lock-file ".#checks.$SYSTEM.profiles"
+      - name: Build all Mac profiles and test the mini
+        if: runner.os == 'macOS'
+        run: bash scripts/ci/darwin.sh
