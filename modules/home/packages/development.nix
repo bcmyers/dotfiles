@@ -1,0 +1,42 @@
+{ pkgs, ... }:
+{
+  home.packages = with pkgs; [
+    autoconf
+    automake
+    bazel-buildtools
+    bazelisk
+    cargo-update
+    clang-tools
+    cmake
+    gcc
+    gettext
+    gnumake
+    go
+    gopls
+    gotools
+    graphviz
+    jujutsu
+    lua-language-server
+    luarocks
+    ninja
+    nixd
+    nixfmt
+    nodejs_26
+    patchutils
+    pi-coding-agent
+    pkg-config
+    prettier
+    python3
+    rustup
+    shellcheck
+    shfmt
+    sqlx-cli
+    starpls
+    stylua
+    tree-sitter
+    trunk
+    typescript-language-server
+    uv
+    yarn
+  ];
+}

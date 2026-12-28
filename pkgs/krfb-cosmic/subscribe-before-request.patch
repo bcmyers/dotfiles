@@ -1,0 +1,120 @@
+--- a/framebuffers/pipewire/pw_framebuffer.cpp
++++ b/framebuffers/pipewire/pw_framebuffer.cpp
+@@ -116,4 +116,37 @@
+         handleFrame(frame);
+     });
++}
++
++// A restored grant can respond before waitForFinished() returns. Subscribe
++// to the handle_token path first, as specified by org.freedesktop.portal.Request.
++template<typename Call>
++static bool requestPortal(const QVariantMap &options, QObject *receiver, const char *receiverSlot, Call call)
++{
++    auto bus = QDBusConnection::sessionBus();
++    const auto service = QStringLiteral("org.freedesktop.portal.Desktop");
++    const auto interface = QStringLiteral("org.freedesktop.portal.Request");
++    const auto signalName = QStringLiteral("Response");
++    const auto sender = bus.baseService().mid(1).replace(QLatin1Char('.'), QLatin1Char('_'));
++    const auto token = options.value(QStringLiteral("handle_token")).toString();
++    const auto expected = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
++    if (!bus.connect(service, expected, interface, signalName, receiver, receiverSlot)) {
++        qCWarning(KRFB_FB_PIPEWIRE) << "Could not subscribe to portal reply" << receiverSlot;
++        return false;
++    }
++
++    qCDebug(KRFB_FB_PIPEWIRE) << "Waiting for portal reply" << receiverSlot;
++    auto reply = call();
++    reply.waitForFinished();
++    if (reply.isValid() && reply.value().path() == expected) {
++        return true;
++    }
++
++    bus.disconnect(service, expected, interface, signalName, receiver, receiverSlot);
++    if (!reply.isValid()) {
++        qCWarning(KRFB_FB_PIPEWIRE) << "Portal call failed" << receiverSlot << reply.error().name();
++        return false;
++    }
++    // Older portal implementations can assign their own request path.
++    return bus.connect(service, reply.value().path(), interface, signalName, receiver, receiverSlot);
+ }
+
+@@ -143,19 +176,7 @@
+         {QStringLiteral("session_handle_token"), QStringLiteral("krfb%1").arg(QRandomGenerator::global()->generate())},
+         {QStringLiteral("handle_token"), QStringLiteral("krfb%1").arg(QRandomGenerator::global()->generate())}};
+-    auto sessionReply = dbusXdpRemoteDesktopService->CreateSession(sessionParameters);
+-    sessionReply.waitForFinished();
+-    if (!sessionReply.isValid()) {
+-        qWarning("Couldn't initialize XDP-KDE screencast session");
+-        isValid = false;
+-        return;
+-    }
+-
+-    qInfo() << "DBus session created: " << sessionReply.value().path();
+-    QDBusConnection::sessionBus().connect(QString(),
+-                                          sessionReply.value().path(),
+-                                          QStringLiteral("org.freedesktop.portal.Request"),
+-                                          QStringLiteral("Response"),
+-                                          this->q,
+-                                          SLOT(handleXdpSessionCreated(uint, QVariantMap)));
++    isValid = requestPortal(sessionParameters, q, SLOT(handleXdpSessionCreated(uint, QVariantMap)), [&] {
++        return dbusXdpRemoteDesktopService->CreateSession(sessionParameters);
++    });
+ }
+
+@@ -196,17 +217,7 @@
+     }
+
+-    auto selectorReply = dbusXdpRemoteDesktopService->SelectDevices(sessionPath, selectionOptions);
+-    selectorReply.waitForFinished();
+-    if (!selectorReply.isValid()) {
+-        qCWarning(KRFB_FB_PIPEWIRE) << "Couldn't select devices for the remote-desktop session";
+-        isValid = false;
+-        return;
+-    }
+-    QDBusConnection::sessionBus().connect(QString(),
+-                                          selectorReply.value().path(),
+-                                          QStringLiteral("org.freedesktop.portal.Request"),
+-                                          QStringLiteral("Response"),
+-                                          this->q,
+-                                          SLOT(handleXdpDevicesSelected(uint, QVariantMap)));
++    isValid = requestPortal(selectionOptions, q, SLOT(handleXdpDevicesSelected(uint, QVariantMap)), [&] {
++        return dbusXdpRemoteDesktopService->SelectDevices(sessionPath, selectionOptions);
++    });
+ }
+
+@@ -236,17 +247,7 @@
+         {QStringLiteral("multiple"), false},
+         {QStringLiteral("handle_token"), QStringLiteral("krfb%1").arg(QRandomGenerator::global()->generate())}};
+-    auto selectorReply = dbusXdpScreenCastService->SelectSources(sessionPath, selectionOptions);
+-    selectorReply.waitForFinished();
+-    if (!selectorReply.isValid()) {
+-        qCWarning(KRFB_FB_PIPEWIRE) << "Couldn't select sources for the screen-casting session";
+-        isValid = false;
+-        return;
+-    }
+-    QDBusConnection::sessionBus().connect(QString(),
+-                                          selectorReply.value().path(),
+-                                          QStringLiteral("org.freedesktop.portal.Request"),
+-                                          QStringLiteral("Response"),
+-                                          this->q,
+-                                          SLOT(handleXdpSourcesSelected(uint, QVariantMap)));
++    isValid = requestPortal(selectionOptions, q, SLOT(handleXdpSourcesSelected(uint, QVariantMap)), [&] {
++        return dbusXdpScreenCastService->SelectSources(sessionPath, selectionOptions);
++    });
+ }
+
+@@ -275,11 +276,6 @@
+     auto startParameters = QVariantMap{
+         {QStringLiteral("handle_token"), QStringLiteral("krfb%1").arg(QRandomGenerator::global()->generate())}};
+-    auto startReply = dbusXdpRemoteDesktopService->Start(sessionPath, QString(), startParameters);
+-    startReply.waitForFinished();
+-    QDBusConnection::sessionBus().connect(QString(),
+-                                          startReply.value().path(),
+-                                          QStringLiteral("org.freedesktop.portal.Request"),
+-                                          QStringLiteral("Response"),
+-                                          this->q,
+-                                          SLOT(handleXdpRemoteDesktopStarted(uint, QVariantMap)));
++    isValid = requestPortal(startParameters, q, SLOT(handleXdpRemoteDesktopStarted(uint, QVariantMap)), [&] {
++        return dbusXdpRemoteDesktopService->Start(sessionPath, QString(), startParameters);
++    });
+ }

@@ -1,0 +1,38 @@
+target: all
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3200
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9096
+  log_level: warn
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 127.0.0.1:14318
+storage:
+  trace:
+    backend: local
+    wal:
+      path: ./wal
+    local:
+      path: ./blocks
+backend_worker:
+  compaction:
+    block_retention: 72h
+usage_report:
+  reporting_enabled: false
+live_store:
+  wal:
+    path: ./live-store/traces
+  shutdown_marker_dir: ./live-store/shutdown-marker
+block_builder:
+  wal:
+    path: ./block-builder/traces
+backend_scheduler:
+  local_work_path: ./scheduler
+  provider:
+    compaction:
+      compaction:
+        block_retention: 72h

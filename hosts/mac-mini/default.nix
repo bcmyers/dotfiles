@@ -1,0 +1,47 @@
+{ pkgs, username, ... }:
+let
+  verify = pkgs.writeShellScriptBin "mac-mini-verify" (
+    builtins.readFile ../../scripts/mac-mini/verify.sh
+  );
+in
+{
+  imports = [
+    ../../modules/darwin/backup.nix
+    ../../modules/darwin/browser.nix
+    ../../modules/darwin/remote.nix
+    ../../modules/darwin/deploy.nix
+    ../../modules/darwin/desktop.nix
+    ../../modules/darwin/codex.nix
+    ../../modules/darwin/observability.nix
+    ../../modules/darwin/grafana-phone.nix
+  ];
+
+  nixpkgs.hostPlatform = "aarch64-darwin";
+  system.primaryUser = username;
+  users.users.${username}.home = "/Users/${username}";
+
+  # State compatibility, not a version pin. Don't bump when updating inputs.
+  system.stateVersion = 7;
+
+  home-manager.users.${username} = import ./home.nix;
+
+  # Apply only to the dedicated server, never the laptop.
+  networking.applicationFirewall.enable = true;
+  power.restartAfterPowerFailure = true;
+  power.restartAfterFreeze = true;
+  power.sleep.allowSleepByPowerButton = false;
+  power.sleep.computer = "never";
+  # Display sleep locks the desktop independently of computer sleep.
+  power.sleep.display = "never";
+  power.sleep.harddisk = 10;
+
+  environment.systemPackages = with pkgs; [
+    git
+    curl
+    jq
+    verify
+  ];
+
+  # Do not configure automatic login, FileVault or privacy permissions
+  # here. Review and provision access separately at the physical Mac.
+}
