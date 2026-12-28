@@ -17,6 +17,7 @@ nix_cmd=(nix --extra-experimental-features 'nix-command flakes')
     python3 -IB tests/reviewed-revision.py
     /bin/bash tests/switch-personal-mac.sh
     /bin/bash tests/mac-mini/test-provisioning.sh
+    /bin/bash tests/mac-mini/codex-launcher.sh
     python3 -IB tests/mac-mini/remote-repair.py
 '
 "${nix_cmd[@]}" flake check --no-update-lock-file

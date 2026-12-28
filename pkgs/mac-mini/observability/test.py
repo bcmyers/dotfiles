@@ -11,6 +11,7 @@ import observe as o
 
 disk = SimpleNamespace(free=100, total=200)
 ready = dict(checked=900, server="ready", account="signed-in", desktop="running",
+             runtime="bundled", computer_use="helpers-running",
              tailscale="online", recovery="enabled", unrelated="private")
 values = o.measurements(ready, 1000, disk)
 assert values["mini_codex_ready"] == 1

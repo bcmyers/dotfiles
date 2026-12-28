@@ -118,7 +118,7 @@ print("PASS: phone, origin, registration, UV, exact request, expiry, activation 
 
 # A report only updates display data, never the approval or deployment state.
 info = dict(server="ready", account="signed-in", desktop="running", tailscale="online",
-            recovery="enabled")
+            recovery="enabled", runtime="bundled", computer_use="helpers-running")
 deploy.control(["codex-health", info])
 checked = deploy.HEALTH.copy()
 assert checked["checked"] > 0 and checked["server"] == "ready"

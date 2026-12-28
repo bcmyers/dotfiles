@@ -8,8 +8,18 @@ configured_user=$2
 revision=$3
 cd "$(dirname "$0")/../.."
 [[ "$out" == /nix/store/* && -x "$out/sw/bin/darwin-rebuild" ]] || die "Unexpected build result"
-"$out/sw/bin/codex" app-server proxy --help >/dev/null ||
-    die "The system Codex CLI must support the SSH app-server proxy"
+launcher="$out/sw/bin/codex"
+[[ -x $launcher ]] && grep -Fq '/Applications/ChatGPT.app/Contents/Resources/codex-cli/' "$launcher" ||
+    die "Missing ChatGPT launcher"
+if [[ -d /Applications/ChatGPT.app ]]; then
+    "$out/sw/bin/codex-code-mode-host" --help >/dev/null || die "Check the signed Codex code-mode host"
+    "$launcher" app-server proxy --help >/dev/null || die "Check the signed ChatGPT CLI and SSH proxy"
+else
+    # Hosted runners lack the desktop app. Fail closed instead of using another CLI on PATH.
+    code=0
+    "$launcher" --version >/dev/null 2>&1 || code=$?
+    [[ $code == 127 ]] || die "Expected the missing-app diagnostic"
+fi
 "$out/sw/bin/mac-mini-codex" --help >/dev/null
 # Validate the generated jobs without starting them or using local data.
 "$out/sw/bin/mac-mini-observe" --help >/dev/null

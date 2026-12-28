@@ -84,7 +84,8 @@ cd "$HOME/dotfiles" &&
 /bin/zsh -lic 'mac-mini-verify'
 ```
 
-Keep ChatGPT installed independently so Homebrew never replaces the live
+Keep [ChatGPT and its bundled Codex CLI](codex.md#updates-and-running-versions)
+on the built-in update channel so Homebrew never replaces the live
 connection. Do not log out or restart during remote provisioning. Treat
 security changes, remote access, cloud credentials and backups as separate
 decisions.

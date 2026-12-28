@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Run a real launchd recovery drill using disposable Codex data and a private socket."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,6 @@ import pwd
 import signal
 import socket
 import subprocess as sp
-import sys
 import tempfile
 import time
 import uuid
@@ -36,7 +36,7 @@ def wait_until(check, seconds):
     raise RuntimeError("Timed out waiting for the isolated job")
 
 
-def drill(system, home):
+def drill(system, home, previous):
     actual = Path(pwd.getpwuid(os.getuid()).pw_dir)
     if not os.getuid() or home.resolve() == actual or not (system / "systemConfig").exists():
         raise SystemExit("Run as the primary user against a built system")
@@ -57,8 +57,12 @@ def drill(system, home):
     cli = str(system / "sw/bin/codex")
     cache = home / "Library/Caches/org.nixos.mac-mini-codex/server"
     sock = home / SOCK
-    def check():
+    def check(expected="bundled"):
         report = json.loads(cache.read_bytes())
+        if report["server"] == "ready" and report.get("runtime") != expected:
+            if previous and report.get("runtime") == "other-server" and expected == "bundled":
+                return None
+            raise RuntimeError("Unexpected runtime: " + str(report.get("runtime")))
         if report["server"] == "ready" and report["account"] == "sign-in-required":
             return report
     def isolated_pid():
@@ -66,32 +70,44 @@ def drill(system, home):
         if pid in (production, owner(actual / SOCK)) or sock.resolve() == (actual / SOCK).resolve():
             raise RuntimeError("Refusing to target the production daemon")
         return pid
-    def confirm():
+    def confirm(match=True):
         data = json.loads(sp.check_output([cli, "app-server", "daemon", "version"],
                                           env=env, cwd=home, timeout=8))
+        if match and data.get("appServerVersion") != data["cliVersion"]:
+            raise RuntimeError("App-server and CLI versions differ")
         if data["status"] != "running" or Path(data["socketPath"]) != sock:
             raise RuntimeError("Wrong app-server socket")
-    first = sp.Popen([cli, "-c", "features.code_mode_host=true", "app-server", "--listen", "unix://"],
+    initial = str(previous / "sw/bin/codex") if previous else cli
+    first = sp.Popen([initial, "-c", "features.code_mode_host=true", "app-server", "--listen", "unix://"],
                      env=env, cwd=home, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     loaded = False
     try:
         wait_until(lambda: isolated_pid() == first.pid, 15)
-        confirm()
+        confirm(match=not previous)
+        if previous:
+            sp.run([str(system / "sw/bin/mac-mini-codex"), "switch-when-idle"],
+                   env=env, cwd=home, timeout=15, check=True)
         sp.run(["/bin/launchctl", "bootstrap", domain, str(job)], check=True)
         loaded = True
-        before = wait_until(check, 45)
+        before = wait_until(lambda: check("other-server" if previous else "bundled"), 45)
         print("PASS  Isolated launchd job registered, server responding and signed out", flush=True)
         if isolated_pid() != first.pid:
             raise RuntimeError("The healthy server was replaced")
         start = time.monotonic()
-        first.kill()
-        first.wait(timeout=5)
+        if previous:
+            if not json.loads((cache.parent / "handoff").read_bytes()).get("idle"):
+                raise RuntimeError("Missing first idle observation")
+            first.wait(timeout=75)
+        else:
+            first.kill()
+            first.wait(timeout=5)
         def recovered():
             info = check()
             return info and info.get("attempt") and info["checked"] > before["checked"] and isolated_pid()
         pid = wait_until(recovered, 80)
         confirm()
-        print(f"PASS  Real test server recovered in {time.monotonic()-start:.1f}s ({first.pid} to {pid})",
+        event = "Idle handoff" if previous else "Crash recovery"
+        print(f"PASS  {event} in {time.monotonic()-start:.1f}s ({first.pid} to {pid})",
               flush=True)
         stamp = check()["checked"]
         wait_until(lambda: check() and check()["checked"] > stamp, 55)
@@ -113,5 +129,9 @@ def drill(system, home):
 
 
 if __name__ == "__main__":
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("system", type=Path, nargs="?", default=Path("/run/current-system"))
+    args.add_argument("--from-system", type=Path, help="Test idle transition from a prior Nix CLI generation")
+    opts = args.parse_args()
     with tempfile.TemporaryDirectory(prefix="mini-codex-", dir="/private/tmp") as tmp:
-        drill(Path(sys.argv[1] if len(sys.argv) == 2 else "/run/current-system"), Path(tmp))
+        drill(opts.system, Path(tmp), opts.from_system)

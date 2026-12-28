@@ -108,6 +108,8 @@ def measurements(report, now, disk):
     flags = {
         "mini_report_fresh": fresh,
         "mini_server_ready": fresh and report.get("server") == "ready",
+        "mini_runtime_ready": fresh and report.get("runtime") == "bundled",
+        "mini_computer_use_helpers_ready": fresh and report.get("computer_use") == "helpers-running",
         "mini_account_ready": fresh and report.get("account") == "signed-in",
         "mini_desktop_ready": fresh and report.get("desktop") == "running",
         "mini_tailnet_ready": fresh and report.get("tailscale") == "online",

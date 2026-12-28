@@ -52,11 +52,14 @@ function renderHealth(){
   const h = health || {}, stamp = h.checked * 1000, age = Date.now() - stamp;
   const fresh = stamp && age >= -10000 && age <= 100000;
   const ok = fresh && h.server==="ready" && h.account==="signed-in" &&
+    h.runtime==="bundled" && h.computer_use==="helpers-running" &&
     h.tailscale==="online" && h.desktop==="running" && h.recovery==="enabled";
   el("health").classList.toggle("ok", Boolean(ok));
   el("headline").textContent = !fresh ? "Codex · No recent check" :
     ok ? "Codex · Local checks passed" : "Codex · Needs attention";
   el("details").textContent = fresh ? ["Server "+h.server, "Account "+h.account.replaceAll("-"," "),
+    "Runtime "+(h.runtime || "unknown").replaceAll("-"," "),
+    "Computer Use "+(h.computer_use || "unknown").replaceAll("-"," "),
     h.desktop==="guard-stale" ? "ChatGPT monitor overdue" : "ChatGPT "+h.desktop.replaceAll("-"," "), "Tailscale "+h.tailscale, "Recovery "+h.recovery].join(" · ")
     : "Refresh to check the monitor.";
   el("checked").textContent = stamp ? "Checked "+new Date(stamp).toLocaleString() : "Waiting for a report";

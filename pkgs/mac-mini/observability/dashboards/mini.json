@@ -15,7 +15,7 @@
     "codex"
   ],
   "schemaVersion": 41,
-  "version": 6,
+  "version": 7,
   "panels": [
     {
       "id": 1,
@@ -896,6 +896,28 @@
           },
           "expr": "max(mini_report_fresh{exported_job=\"mini-health\"} and (time() - mini_sample_timestamp_seconds{exported_job=\"mini-health\"} < 100)) or (0 * max(up{job=\"otlp\"}))",
           "legendFormat": "Health report",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mini-prom"
+          },
+          "expr": "max(mini_runtime_ready{exported_job=\"mini-health\"} and (time() - mini_sample_timestamp_seconds{exported_job=\"mini-health\"} < 100)) or (0 * max(up{job=\"otlp\"}))",
+          "legendFormat": "Bundled Codex",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mini-prom"
+          },
+          "expr": "max(mini_computer_use_helpers_ready{exported_job=\"mini-health\"} and (time() - mini_sample_timestamp_seconds{exported_job=\"mini-health\"} < 100)) or (0 * max(up{job=\"otlp\"}))",
+          "legendFormat": "Computer Use helpers",
           "range": true,
           "instant": false
         }

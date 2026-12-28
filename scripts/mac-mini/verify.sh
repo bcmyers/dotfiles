@@ -100,7 +100,7 @@ done
 # The desktop SSH client prepends its install directory to the login PATH.
 ssh_codex=$(PATH="${CODEX_INSTALL_DIR:-$HOME/.local/bin}:$PATH" command -v codex) || ssh_codex=
 if [[ -x /run/current-system/sw/bin/codex && "$ssh_codex" -ef /run/current-system/sw/bin/codex ]]; then
-    pass "Codex SSH resolves to the active Nix CLI"
+    pass "Codex SSH resolves to the ChatGPT launcher"
 else
     fail "Codex CLI missing or shadowed on the SSH path. See docs/mac-mini/remote-access.md"
 fi

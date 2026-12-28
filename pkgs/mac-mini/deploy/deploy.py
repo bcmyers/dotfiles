@@ -225,6 +225,8 @@ FIELDS = {
     "desktop": ("running", "closed", "logged-out", "guard-stale", "unknown"),
     "tailscale": ("online", "offline", "unknown"),
     "recovery": ("enabled", "paused"),
+    "runtime": ("bundled", "other-server", "restart-required", "unavailable", "unknown"),
+    "computer_use": ("helpers-running", "auth-rejected", "chrome-disconnected", "service-missing", "unknown"),
 }
 
 

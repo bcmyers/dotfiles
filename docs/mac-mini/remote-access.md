@@ -98,8 +98,8 @@ before proceeding.
 
 A [Codex watchdog](codex.md) checks the private app server before and after desktop login. It leaves an existing server in place. Pause recovery for planned downtime.
 
-The mini installs the Codex CLI in the system profile from the locked
-Nixpkgs input. ChatGPT can update independently. After switching, log in
+The system profile launches the signed CLI bundled with ChatGPT. The
+app updater supplies new versions. After switching, log in
 over SSH and run `mac-mini-verify` and `codex login status`. Authentication
 stays in the user's account. Sign in with `codex login` if needed.
 
@@ -116,8 +116,8 @@ fi
 ```
 
 Reconnect from **Settings → Connections → SSH** and check that the mini's
-chats load. An existing app server can keep its previous version until
-it restarts. Finish any active work before restarting it.
+chats load. Follow the [idle handoff procedure](codex.md#updates-and-running-versions)
+if an existing server still runs the previous version.
 
 ## Repeat runs without a password
 

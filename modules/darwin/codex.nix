@@ -2,21 +2,27 @@
 let
   python = pkgs.python3.withPackages (p: [ p.websockets ]);
   src = ../../pkgs/mac-mini/codex;
+  bundled = name: pkgs.writeShellScriptBin name (builtins.readFile (src + "/launcher.sh"));
+  launcher = bundled "codex";
   monitor = pkgs.runCommand "mac-mini-codex" { } ''
     ${python}/bin/python -IB ${src}/test.py
     mkdir -p "$out/bin"
     cat > "$out/bin/mac-mini-codex" <<'SCRIPT'
     #!${pkgs.bash}/bin/bash
-    export MINI_CLI=${pkgs.codex}/bin/codex MINI_TS=${pkgs.tailscale}/bin/tailscale
+    export MINI_CLI=${launcher}/bin/codex MINI_TS=${pkgs.tailscale}/bin/tailscale
     exec ${python}/bin/python -IB ${src}/monitor.py "$@"
     SCRIPT
     chmod +x "$out/bin/mac-mini-codex"
   '';
 in
 {
-  environment.systemPackages = [ monitor ];
+  environment.systemPackages = [
+    launcher
+    (bundled "codex-code-mode-host")
+    monitor
+  ];
   # Independent of Aqua. The system job drops to the primary user before
-  # accessing the account or launching the pinned CLI on its private socket.
+  # accessing the account or launching ChatGPT's bundled CLI on its private socket.
   launchd.daemons.mac-mini-codex = {
     environment = {
       HOME = "/Users/${username}";
