@@ -31,7 +31,8 @@ in
   power.restartAfterFreeze = true;
   power.sleep.allowSleepByPowerButton = false;
   power.sleep.computer = "never";
-  power.sleep.display = 10;
+  # Display sleep locks the desktop independently of computer sleep.
+  power.sleep.display = "never";
   power.sleep.harddisk = 10;
 
   environment.systemPackages = with pkgs; [

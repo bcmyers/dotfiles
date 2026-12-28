@@ -100,8 +100,8 @@ in
           /usr/bin/defaults delete -g AppleIconAppearanceTheme
         fi
 
-        # Change only the per-host timer, preserving the chosen screen saver.
-        /usr/bin/defaults -currentHost write com.apple.screensaver idleTime -int 300
+        # An idle screen saver would lock the desktop used by Computer Use.
+        /usr/bin/defaults -currentHost write com.apple.screensaver idleTime -int 0
       '
   '';
 
@@ -338,11 +338,11 @@ in
       showAppExposeGestureEnabled = true;
       showDesktopGestureEnabled = false;
 
-      # Hot corners: 1 disables the action, 5 starts the screen saver.
+      # Avoid accidentally locking the desktop with a remote pointer.
       wvous-tl-corner = 1;
       wvous-tr-corner = 1;
       wvous-bl-corner = 1;
-      wvous-br-corner = 5;
+      wvous-br-corner = 1;
     };
 
     # Give each display its own Spaces.

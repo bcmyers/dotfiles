@@ -126,6 +126,17 @@ setting_is() {
 }
 setting_is autorestart 1 && pass "Restart after power failure" || fail "Restart after power failure unverified"
 setting_is sleep 0 && pass "Computer sleep disabled" || fail "Computer sleep setting unverified"
+setting_is displaysleep 0 && pass "Display sleep disabled" || fail "Display sleep can lock the desktop"
+if [[ $(/usr/bin/defaults -currentHost read com.apple.screensaver idleTime 2>/dev/null) == 0 ]]; then
+    pass "Idle screen saver disabled"
+else
+    fail "Check the idle screen saver timer as the primary user"
+fi
+for corner in tl tr bl br; do
+    if [[ $(/usr/bin/defaults read com.apple.dock "wvous-$corner-corner" 2>/dev/null) != 1 ]]; then
+        fail "Check the $corner hot corner for unexpected desktop actions"
+    fi
+done
 
 case "$(fdesetup status 2>/dev/null)" in
     "FileVault is On.") pass "FileVault on. Local tailscaled cannot unlock a cold boot" ;;

@@ -145,9 +145,10 @@ decisions. Run the login-shell checks above after activation.
   review/change the flake's username first. Choose and record the host name
   privately; confirm it with `scutil --get LocalHostName`, and check `uname -m`
   is `arm64`.
-- [ ] Verify automatic login is off under Users & Groups. Review screen
-  lock, firewall and the FileVault decision above. Keep any recovery key
-  offline and private. Review firewall changes before enabling access.
+- [ ] Verify automatic login is off under Users & Groups. Keep the mini
+  physically secure. After sign-in the desktop stays unlocked while idle.
+  Anyone with physical access can use the signed-in account. Review the
+  firewall and FileVault decision above. Keep any recovery key offline.
 - [ ] Complete the first-boot commands above. Verify `xcode-select -p`,
   `nix --version` and `/opt/homebrew/bin/brew --version`. Never mix Nix
   installers. Home Manager owns the mini’s dotfiles.
@@ -336,9 +337,17 @@ chmod 600 repository password paths
 
 ## 4. Acceptance tests before relying on the mini remotely
 
-- [ ] Run `mac-mini-verify`; investigate each FAIL. Verify firewall, FileVault,
-  power restoration and no system sleep. Test `pmset -g custom`; display
-  sleep is allowed. Inspect local backup status and check repository health.
+- [ ] Run `mac-mini-verify` as the primary user and investigate each FAIL.
+  Check the firewall, FileVault, power restoration and backup status.
+  Verify that `pmset -g custom` shows zero for both `sleep` and `displaysleep`.
+  Verify that `defaults -currentHost read com.apple.screensaver idleTime`
+  returns zero. Check repository health.
+- [ ] After sign-in, leave the desktop idle for more than ten minutes and
+  ask Codex to read a known page in Chrome without touching the mini.
+  The mini disables the idle screen saver, hot corners and display sleep.
+  A connected monitor can stay on continuously. Control-Command-Q still
+  locks the desktop. After a lock or restart, sign in locally or through
+  private Screen Sharing before relying on desktop automation again.
 - [ ] From a second authorized device on an outside network, run
   `tailscale ping MINI_TAILSCALE_IP` with the actual private address.
   Test any separately approved remote login or screen sharing method.

@@ -7,6 +7,11 @@ import sys
 
 mini, laptop = map(Path, sys.argv[1:])
 script = (laptop / "activate").read_text()
+timer = "defaults -currentHost write com.apple.screensaver idleTime -int "
+mini_script = (mini / "activate").read_text()
+timers = [line.partition(timer)[2] for line in mini_script.splitlines() if timer in line]
+assert timers == ["0"], "the mini must disable the idle screen saver"
+assert timer not in script, "the mini's screen saver policy must stay off the laptop"
 assert "brew bundle" in script
 assert "--force-cleanup" not in script, "first switch could remove an existing login shell"
 assert "/bin/fish" in (laptop / "etc/shells").read_text()

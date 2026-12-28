@@ -37,6 +37,17 @@ assert
     && mini.system.primaryUser == "bcmyers"
     && mini.services.tailscale.enable
     && mini.power.restartAfterPowerFailure
+    && mini.power.sleep.computer == "never"
+    && mini.power.sleep.display == "never"
+    && mini.system.defaults.screensaver.askForPassword
+    && mini.system.defaults.screensaver.askForPasswordDelay == 0
+    && pkgs.lib.all (corner: mini.system.defaults.dock."wvous-${corner}-corner" == 1) [
+      "tl"
+      "tr"
+      "bl"
+      "br"
+    ]
+    && laptop.power.sleep.display != "never"
     && (personal mini).programs.zsh.enable
     && !hasSecrets (personal mini)
     && editorMatches (personal laptop) true
